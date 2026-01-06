@@ -1,0 +1,201 @@
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { subscribeToCurrentData, subscribeToHistoryData, generateSimulatedData, saveSimulatedData } from '../services/firebaseService';
+import { useNotifications } from './NotificationContext';
+import { useSettings } from './SettingsContext';
+
+const MonitoringContext = createContext();
+
+export const MonitoringProvider = ({ children }) => {
+    const { sendAlert } = useNotifications(); 
+    const { settings } = useSettings(); 
+    
+    // Referencias para closures
+    const settingsRef = useRef(settings);
+    const sendAlertRef = useRef(sendAlert);
+
+    useEffect(() => {
+        settingsRef.current = settings;
+        sendAlertRef.current = sendAlert;
+    }, [settings, sendAlert]);
+
+    const [currentData, setCurrentData] = useState({
+        waterPercent: 0, waterLiters: 0, phValue: 0, ceValue: 0, tempValue: 0
+    });
+    
+    const [chartData, setChartData] = useState({
+        water: { labels: [], data: [] },
+        ph: { labels: [], data: [] },
+        ce: { labels: [], data: [] },
+        temp: { labels: [], data: [] },
+    });
+
+    const [loading, setLoading] = useState(true);
+    const [connectionStatus, setConnectionStatus] = useState("Conectando...");
+    
+    // Lógica de Alertas
+    const checkAlerts = (data) => {
+        const currentSettings = settingsRef.current;
+        if (!data || !currentSettings) return;
+
+        // Alerta Agua Baja
+        if (data.waterPercent < currentSettings.waterMin) {
+            sendAlertRef.current("💧 Nivel de Agua Crítico", `El tanque está al ${data.waterPercent}%. Rellene pronto. (<${currentSettings.waterMin}%)`, 'danger');
+        }
+        
+        // Alerta pH
+        if (data.phValue < currentSettings.phMin || data.phValue > currentSettings.phMax) {
+            sendAlertRef.current("⚠️ Alerta de pH", `El pH está fuera de rango: ${data.phValue} (Óptimo: ${currentSettings.phMin}-${currentSettings.phMax})`, 'warning');
+        }
+
+        // Alerta Temperatura
+        if (data.tempValue < currentSettings.tempCriticalMin || data.tempValue > currentSettings.tempCriticalMax) {
+            sendAlertRef.current("🌡️ Alerta de Temperatura", `Temperatura crítica del agua: ${data.tempValue}°C`, 'danger');
+        } else if (data.tempValue > currentSettings.tempMax) {
+            sendAlertRef.current("🌡️ Temperatura Alta", `El agua está calentándose: ${data.tempValue}°C (>${currentSettings.tempMax}°C)`, 'warning');
+        }
+
+        // Alerta Conductividad
+        if (data.ceValue > currentSettings.ceMax) {
+            sendAlertRef.current("⚡ Conductividad Alta", `La CE está muy alta: ${data.ceValue} mS/cm (>${currentSettings.ceMax})`, 'danger');
+        } else if (data.ceValue < currentSettings.ceMin) {
+             sendAlertRef.current("⚡ Conductividad Baja", `La CE está baja: ${data.ceValue} mS/cm (<${currentSettings.ceMin})`, 'warning');
+        }
+    };
+
+    // Procesar Histórico
+    const processHistoryData = (dataObj) => {
+        console.log("[MonitoringContext] processHistoryData called");
+        if (!dataObj) {
+             console.log("[MonitoringContext] No dataObj in history!");
+             return;
+        }
+
+        console.log("[MonitoringContext] Raw History Keys:", Object.keys(dataObj));
+        
+        const labels = [];
+        const waterPts = [];
+        const phPts = [];
+        const cePts = [];
+        const tempPts = [];
+
+        // Convertir objeto a array sorteado por timestamp
+        const records = Object.values(dataObj).sort((a, b) => a.timestamp - b.timestamp);
+
+        records.forEach(record => {
+            const date = new Date(record.timestamp);
+            const timeLabel = `${date.getHours()}:${date.getMinutes() < 10 ? '0' : ''}${date.getMinutes()}`;
+            
+            labels.push(timeLabel);
+            waterPts.push(record.waterPercent || 0);
+            phPts.push(record.phValue || 0);
+            cePts.push(record.ceValue || 0);
+            tempPts.push(record.tempValue || 0);
+        });
+
+        // Guardar TODOS los puntos recibidos (la vista decide cuántos mostrar)
+        console.log(`[MonitoringContext] Processed ${labels.length} history points.`);
+
+        setChartData({
+            water: { labels: labels, data: waterPts },
+            ph: { labels: labels, data: phPts },
+            ce: { labels: labels, data: cePts },
+            temp: { labels: labels, data: tempPts },
+        });
+    };
+
+    const triggerSimulation = async () => {
+        try {
+            // 1. GENERAR (Instantáneo, sin red)
+            const newData = generateSimulatedData();
+            
+            console.log("Simulación local generada. Actualizando UI...");
+            
+            // 2. ACTUALIZAR UI (Instantáneo)
+            setCurrentData(newData);
+            
+            const date = new Date(newData.timestamp);
+            const timeLabel = `${date.getHours()}:${date.getMinutes() < 10 ? '0' : ''}${date.getMinutes()}`;
+            
+            setChartData(prev => ({
+                water: { labels: [...prev.water.labels, timeLabel], data: [...prev.water.data, newData.waterPercent] },
+                ph: { labels: [...prev.ph.labels, timeLabel], data: [...prev.ph.data, newData.phValue] },
+                ce: { labels: [...prev.ce.labels, timeLabel], data: [...prev.ce.data, newData.ceValue] },
+                temp: { labels: [...prev.temp.labels, timeLabel], data: [...prev.temp.data, newData.tempValue] },
+            }));
+
+            checkAlerts(newData);
+
+            // 3. GUARDAR EN NUBE (Segundo plano, no await bloqueante visual)
+            try {
+                await saveSimulatedData(newData);
+                console.log("Datos sincronizados con la nube.");
+            } catch (netErr) {
+                console.warn("Fallo al guardar en nube (Offline?), pero la app sigue funcionando localmente.", netErr);
+            }
+
+        } catch (error) {
+            console.error(error);
+        }
+    };
+
+    useEffect(() => {
+        let isMounted = true;
+        setLoading(true);
+
+        const handleCurrent = (data) => {
+            if (isMounted) {
+                setCurrentData(data);
+                setLoading(false);
+                setConnectionStatus("En línea 🟢");
+                checkAlerts(data);
+            }
+        };
+
+        const handleHistory = (data) => {
+            if (isMounted) processHistoryData(data);
+        };
+
+        const handleError = (error) => {
+            console.error("Firebase Error:", error);
+            if (isMounted) setConnectionStatus("Error de conexión 🔴");
+        };
+
+        const unsubscribeCurrent = subscribeToCurrentData(handleCurrent, handleError);
+        const unsubscribeHistory = subscribeToHistoryData(handleHistory, handleError);
+
+        // Fallback: Si no hay datos en 5s, quitar pantalla de carga
+        const timeout = setTimeout(() => {
+            if (isMounted) {
+                setLoading(false);
+                setConnectionStatus("Esperando datos..."); 
+            }
+        }, 5000);
+
+        return () => {
+            isMounted = false;
+            unsubscribeCurrent();
+            unsubscribeHistory();
+            clearTimeout(timeout);
+        };
+    }, []);
+
+    return (
+        <MonitoringContext.Provider value={{
+            currentData,
+            chartData,
+            loading,
+            connectionStatus,
+            triggerSimulation
+        }}>
+            {children}
+        </MonitoringContext.Provider>
+    );
+};
+
+export const useMonitoringData = () => {
+    const context = useContext(MonitoringContext);
+    if (!context) {
+        throw new Error('useMonitoringData must be used within a MonitoringProvider');
+    }
+    return context;
+};

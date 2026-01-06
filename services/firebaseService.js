@@ -1,0 +1,96 @@
+import { db } from '../constants/firebaseConfig';
+
+// Referencias a la base de datos
+const currentRef = db.ref('currentData');
+const historyRef = db.ref('historicalData');
+
+/**
+ * Suscribe a cambios en Current Data
+ * @param {function} callback - Función a ejecutar con los datos
+ * @param {function} onError - Manejo de errores
+ * @returns {function} Función para desuscribirse
+ */
+export const subscribeToCurrentData = (callback, onError) => {
+    const handleData = (snapshot) => {
+        const data = snapshot.val();
+        if (data) callback(data);
+    };
+    currentRef.on('value', handleData, onError);
+    return () => currentRef.off('value', handleData);
+};
+
+/**
+ * Suscribe a cambios en Historical Data (Últimos 10)
+ * @param {function} callback - Función a ejecutar con los datos
+ * @param {function} onError - Manejo de errores
+ * @returns {function} Función para desuscribirse
+ */
+export const subscribeToHistoryData = (callback, onError) => {
+    // Limitamos a los últimos 50 para tener mejor gráfica (aprox 24h si son lecturas cada 30min)
+    const query = historyRef.limitToLast(50);
+    const handleData = (snapshot) => {
+        const data = snapshot.val();
+        console.log(`[firebaseService] History event received. Data exists? ${!!data}`);
+        if (data) callback(data);
+        else console.log("[firebaseService] History data is null");
+    };
+    query.on('value', handleData, onError);
+    return () => query.off('value', handleData);
+};
+
+/**
+ * SIMULACIÓN DE DATOS (Feature solicitada)
+ * Inyecta datos aleatorios en Firebase para demostración.
+ */
+/**
+ * Genera datos simulados localmente (Síncrono)
+ */
+export const generateSimulatedData = () => {
+    // 1. Decidir si simular un estado crítico (25% de probabilidad)
+    const isCritical = Math.random() < 0.25;
+
+    let nuevoWaterPercent, nuevoPH, nuevoCE, nuevaTemp;
+
+    if (isCritical) {
+        // Generar valores locos para probar alertas
+        nuevoWaterPercent = Math.floor(Math.random() * 30); // 0 - 30% (Alerta < 20%)
+        // pH: O muy ácido (<5.0) o muy alcalino (>7.5)
+        nuevoPH = Math.random() > 0.5 ? 
+            parseFloat((Math.random() * (4.5 - 3.0) + 3.0).toFixed(1)) : 
+            parseFloat((Math.random() * (9.0 - 7.5) + 7.5).toFixed(1));
+        
+        nuevoCE = parseFloat((Math.random() * (4.0 - 2.8) + 2.8).toFixed(1)); // > 3.0 es alto
+        nuevaTemp = Math.floor(Math.random() * (35 - 5) + 5); // 5-35°C (Alerta <10 o >28)
+    } else {
+        // Valores normales/óptimos
+        nuevoWaterPercent = Math.floor(Math.random() * (90 - 60) + 60); 
+        nuevoPH = parseFloat((Math.random() * (7.0 - 5.8) + 5.8).toFixed(1)); 
+        nuevoCE = parseFloat((Math.random() * (2.2 - 1.2) + 1.2).toFixed(1)); 
+        nuevaTemp = Math.floor(Math.random() * (26 - 21) + 21);
+    }
+
+    const nuevoWaterLiters = Math.floor((nuevoWaterPercent / 100) * 50);
+
+    return {
+        waterPercent: nuevoWaterPercent,
+        waterLiters: nuevoWaterLiters,
+        phValue: nuevoPH,
+        ceValue: nuevoCE,
+        tempValue: nuevaTemp,
+        timestamp: Date.now()
+    };
+};
+
+/**
+ * Guarda datos simulados en Firebase (Asíncrono)
+ */
+export const saveSimulatedData = async (datosSimulados) => {
+    await currentRef.set(datosSimulados);
+    await historyRef.push(datosSimulados);
+};
+
+export const simulateSensorReading = async () => {
+    const data = generateSimulatedData();
+    await saveSimulatedData(data);
+    return data;
+};
