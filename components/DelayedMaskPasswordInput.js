@@ -90,6 +90,7 @@ const DelayedMaskPasswordInput = ({
                     value={displayValue}
                     onChangeText={handleChange}
                     placeholder={placeholder}
+                    placeholderTextColor="#888"
                     autoCapitalize="none"
                     // Important: disable auto-correct/complete to avoid interference with bullets
                     autoCorrect={false}

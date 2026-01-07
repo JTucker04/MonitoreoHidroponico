@@ -118,6 +118,7 @@ const AuthScreen = () => {
                     <TextInput
                         style={styles.input}
                         placeholder="Correo electrónico"
+                        placeholderTextColor="#888"
                         value={email}
                         onChangeText={setEmail}
                         keyboardType="email-address"
