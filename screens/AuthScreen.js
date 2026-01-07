@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, StyleSheet, TouchableOpacity, Alert, ScrollView, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { auth } from '../constants/firebaseConfig'; // Importamos el objeto auth compat
 
 // Función para traducir códigos de error de Firebase a mensajes amigables
@@ -27,6 +28,7 @@ const handleFirebaseError = (error) => {
 const AuthScreen = () => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
     const [isLogin, setIsLogin] = useState(true); 
     const [isResetPassword, setIsResetPassword] = useState(false);
 
@@ -122,13 +124,22 @@ const AuthScreen = () => {
                     />
                     
                     {!isResetPassword && (
-                        <TextInput
-                            style={styles.input}
-                            placeholder="Contraseña"
-                            value={password}
-                            onChangeText={setPassword}
-                            secureTextEntry
-                        />
+                        <View style={styles.passwordContainer}>
+                            <TextInput
+                                style={styles.passwordInput}
+                                placeholder="Contraseña"
+                                value={password}
+                                onChangeText={setPassword}
+                                secureTextEntry={!showPassword}
+                            />
+                            <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+                                <Ionicons 
+                                    name={showPassword ? "eye-off" : "eye"} 
+                                    size={24} 
+                                    color="#666" 
+                                />
+                            </TouchableOpacity>
+                        </View>
                     )}
 
                     {/* Mostrar el mensaje de error aquí */}
@@ -231,6 +242,22 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: '#ccc',
         borderRadius: 4,
+        color: '#333', // Fixes invisible text issue
+    },
+    passwordContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        width: '100%',
+        marginVertical: 10,
+        borderWidth: 1,
+        borderColor: '#ccc',
+        borderRadius: 4,
+        paddingRight: 10, // Space for icon
+    },
+    passwordInput: {
+        flex: 1,
+        padding: 12,
+        color: '#333', // Ensure visible text
     },
     // --- ESTILO DE ERROR ---
     errorText: {
