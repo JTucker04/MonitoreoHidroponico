@@ -35,8 +35,12 @@ export const AuthProvider = ({ children }) => {
         }
     };
 
+    const logout = () => {
+        return auth.signOut();
+    };
+
     return (
-        <AuthContext.Provider value={{ user, loading, reloadUser }}>
+        <AuthContext.Provider value={{ user, loading, reloadUser, logout }}>
             {children}
         </AuthContext.Provider>
     );

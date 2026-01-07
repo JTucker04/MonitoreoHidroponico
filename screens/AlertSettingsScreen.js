@@ -24,6 +24,7 @@ const AlertSettingsScreen = ({ navigation }) => {
     const { settings, updateSettings, resetSettings } = useSettings();
     const [localSettings, setLocalSettings] = useState(settings);
     const [customMode, setCustomMode] = useState(settings.customAlerts);
+    const [showSuccess, setShowSuccess] = useState(false);
 
     useEffect(() => {
         setLocalSettings(settings);
@@ -37,8 +38,13 @@ const AlertSettingsScreen = ({ navigation }) => {
         }
         
         await updateSettings({ ...localSettings, customAlerts: customMode });
-        Alert.alert("Guardado", "La configuración de alertas se ha actualizado.");
-        navigation.goBack();
+        
+        // Mostrar banner de éxito
+        setShowSuccess(true);
+        setTimeout(() => {
+            setShowSuccess(false);
+            navigation.goBack();
+        }, 1500); // 1.5s then go back
     };
 
     const handleReset = () => {
@@ -65,70 +71,80 @@ const AlertSettingsScreen = ({ navigation }) => {
             behavior={Platform.OS === "ios" ? "padding" : "height"}
             keyboardVerticalOffset={Platform.OS === "ios" ? 64 : 0}
         >
-            <ScrollView style={styles.container}>
-                <View style={styles.header}>
-                    <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-                        <Ionicons name="arrow-back" size={24} color={COLORS.primary} />
-                    </TouchableOpacity>
-                    <Text style={styles.title}>Parametrización</Text>
-                </View>
-
-                {/* Rest of the content remains same */}
-                <View style={styles.masterSection}>
-                    <View style={styles.masterRow}>
-                        <View>
-                            <Text style={styles.masterLabel}>Modo Avanzado</Text>
-                            <Text style={styles.masterSub}>Definir umbrales personalizados</Text>
-                        </View>
-                        <Switch 
-                            value={customMode}
-                            onValueChange={setCustomMode}
-                            trackColor={{ false: "#ccc", true: COLORS.primary }}
-                        />
-                    </View>
-                    {!customMode && (
-                        <View style={styles.infoBox}>
-                            <Ionicons name="lock-closed-outline" size={20} color={COLORS.textSecondary} />
-                            <Text style={styles.infoText}>
-                                Los valores están bloqueados en el estándar recomendado. Activa el modo avanzado para editar.
-                            </Text>
-                        </View>
-                    )}
-                </View>
-
-                <View style={styles.section}>
-                    <Text style={styles.sectionHeader}>🧪 pH del Agua</Text>
-                    <ConfigRow label="Mínimo" value={localSettings.phMin} onChange={v => updateVal('phMin', v)} unit="pH" disabled={!customMode} />
-                    <ConfigRow label="Máximo" value={localSettings.phMax} onChange={v => updateVal('phMax', v)} unit="pH" disabled={!customMode} />
-                </View>
-
-                <View style={styles.section}>
-                    <Text style={styles.sectionHeader}>⚡ Conductividad</Text>
-                    <ConfigRow label="Mínimo" value={localSettings.ceMin} onChange={v => updateVal('ceMin', v)} unit="mS" disabled={!customMode} />
-                    <ConfigRow label="Máximo" value={localSettings.ceMax} onChange={v => updateVal('ceMax', v)} unit="mS" disabled={!customMode} />
-                </View>
-
-                 <View style={styles.section}>
-                    <Text style={styles.sectionHeader}>🌡️ Temperatura (Max)</Text>
-                    <ConfigRow label="Alerta >" value={localSettings.tempMax} onChange={v => updateVal('tempMax', v)} unit="°C" disabled={!customMode} />
-                </View>
-
-                <View style={styles.section}>
-                    <Text style={styles.sectionHeader}>💧 Nivel de Agua (Min)</Text>
-                     <ConfigRow label="Alerta <" value={localSettings.waterMin} onChange={v => updateVal('waterMin', v)} unit="%" disabled={!customMode} />
-                </View>
-
-                <View style={{ marginBottom: 40 }}>
-                    {customMode && (
-                        <TouchableOpacity style={styles.saveButton} onPress={handleSave}>
-                            <Text style={styles.saveButtonText}>Guardar Cambios</Text>
+            <View style={{flex: 1}}>
+                <ScrollView style={styles.container}>
+                    <View style={styles.header}>
+                        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
+                            <Ionicons name="arrow-back" size={24} color={COLORS.primary} />
                         </TouchableOpacity>
-                    )}
-                     <TouchableOpacity onPress={handleReset} style={{ alignItems: 'center', marginTop: 15 }}>
-                         <Text style={{ color: COLORS.danger, fontWeight: 'bold' }}>Restaurar Valores por Defecto</Text>
-                    </TouchableOpacity>
-                </View>
-            </ScrollView>
+                        <Text style={styles.title}>Parametrización</Text>
+                    </View>
+
+                    {/* ... (Existing Code: MasterSection, Sections...) */}
+                    <View style={styles.masterSection}>
+                        <View style={styles.masterRow}>
+                            <View>
+                                <Text style={styles.masterLabel}>Modo Avanzado</Text>
+                                <Text style={styles.masterSub}>Definir umbrales personalizados</Text>
+                            </View>
+                            <Switch 
+                                value={customMode}
+                                onValueChange={setCustomMode}
+                                trackColor={{ false: "#ccc", true: COLORS.primary }}
+                            />
+                        </View>
+                        {!customMode && (
+                            <View style={styles.infoBox}>
+                                <Ionicons name="lock-closed-outline" size={20} color={COLORS.textSecondary} />
+                                <Text style={styles.infoText}>
+                                    Los valores están bloqueados en el estándar recomendado. Activa el modo avanzado para editar.
+                                </Text>
+                            </View>
+                        )}
+                    </View>
+    
+                    <View style={styles.section}>
+                        <Text style={styles.sectionHeader}>🧪 pH del Agua</Text>
+                        <ConfigRow label="Mínimo" value={localSettings.phMin} onChange={v => updateVal('phMin', v)} unit="pH" disabled={!customMode} />
+                        <ConfigRow label="Máximo" value={localSettings.phMax} onChange={v => updateVal('phMax', v)} unit="pH" disabled={!customMode} />
+                    </View>
+    
+                    <View style={styles.section}>
+                        <Text style={styles.sectionHeader}>⚡ Conductividad</Text>
+                        <ConfigRow label="Mínimo" value={localSettings.ceMin} onChange={v => updateVal('ceMin', v)} unit="mS" disabled={!customMode} />
+                        <ConfigRow label="Máximo" value={localSettings.ceMax} onChange={v => updateVal('ceMax', v)} unit="mS" disabled={!customMode} />
+                    </View>
+    
+                     <View style={styles.section}>
+                        <Text style={styles.sectionHeader}>🌡️ Temperatura (Max)</Text>
+                        <ConfigRow label="Alerta >" value={localSettings.tempMax} onChange={v => updateVal('tempMax', v)} unit="°C" disabled={!customMode} />
+                    </View>
+    
+                    <View style={styles.section}>
+                        <Text style={styles.sectionHeader}>💧 Nivel de Agua (Min)</Text>
+                         <ConfigRow label="Alerta <" value={localSettings.waterMin} onChange={v => updateVal('waterMin', v)} unit="%" disabled={!customMode} />
+                    </View>
+    
+                    <View style={{ marginBottom: 40 }}>
+                        {customMode && (
+                            <TouchableOpacity style={styles.saveButton} onPress={handleSave}>
+                                <Text style={styles.saveButtonText}>Guardar Cambios</Text>
+                            </TouchableOpacity>
+                        )}
+                         <TouchableOpacity onPress={handleReset} style={{ alignItems: 'center', marginTop: 15 }}>
+                             <Text style={{ color: COLORS.danger, fontWeight: 'bold' }}>Restaurar Valores por Defecto</Text>
+                        </TouchableOpacity>
+                    </View>
+                </ScrollView>
+
+                {/* Toast Success UI */}
+                {showSuccess && (
+                     <View style={styles.toastContainer}>
+                        <Ionicons name="checkmark-circle" size={24} color="white" />
+                        <Text style={styles.toastText}>Configuración guardada correctamente</Text>
+                    </View>
+                )}
+            </View>
         </KeyboardAvoidingView>
     );
 };
@@ -153,7 +169,31 @@ const styles = StyleSheet.create({
     input: { fontSize: 16, fontWeight: 'bold', padding: 5, minWidth: 50, textAlign: 'center', color: COLORS.primary },
     unit: { fontSize: 14, color: '#999', marginLeft: 5 },
     saveButton: { marginHorizontal: 20, backgroundColor: COLORS.primary, padding: 15, borderRadius: 12, alignItems: 'center', marginTop: 10 },
-    saveButtonText: { color: 'white', fontWeight: 'bold', fontSize: 16 }
+    saveButtonText: { color: 'white', fontWeight: 'bold', fontSize: 16 },
+    // Toast Styles
+    toastContainer: {
+        position: 'absolute',
+        bottom: 50,
+        left: 20,
+        right: 20,
+        backgroundColor: COLORS.success,
+        flexDirection: 'row',
+        alignItems: 'center',
+        padding: 15,
+        borderRadius: 8,
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.25,
+        shadowRadius: 3.84,
+        elevation: 5,
+        justifyContent: 'center',
+    },
+    toastText: {
+        color: 'white',
+        fontWeight: 'bold',
+        marginLeft: 10,
+        fontSize: 16
+    }
 });
 
 export default AlertSettingsScreen;
