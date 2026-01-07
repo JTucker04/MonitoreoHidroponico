@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, TextInput, StyleSheet, TouchableOpacity, Alert, ScrollView, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { auth } from '../constants/firebaseConfig'; // Importamos el objeto auth compat
+import DelayedMaskPasswordInput from '../components/DelayedMaskPasswordInput';
 
 // Función para traducir códigos de error de Firebase a mensajes amigables
 const handleFirebaseError = (error) => {
@@ -124,21 +125,21 @@ const AuthScreen = () => {
                     />
                     
                     {!isResetPassword && (
-                        <View style={styles.passwordContainer}>
-                            <TextInput
-                                style={styles.passwordInput}
-                                placeholder="Contraseña"
-                                value={password}
-                                onChangeText={setPassword}
-                                secureTextEntry={!showPassword}
-                            />
-                            <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-                                <Ionicons 
-                                    name={showPassword ? "eye-off" : "eye"} 
-                                    size={24} 
-                                    color="#666" 
+                        <View style={[styles.inputContainer, {borderWidth:0, padding:0, backgroundColor:'transparent'}]}>
+                            <View style={{flex: 1}}>
+                                <DelayedMaskPasswordInput
+                                    value={password}
+                                    onChangeText={setPassword}
+                                    placeholder="Contraseña"
+                                    // Passing standard styles to match AuthScreen look
+                                    styles={{
+                                        inputContainer: styles.passwordContainer, 
+                                        input: styles.passwordInput,
+                                        // Override styles where needed
+                                    }}
+                                    noLabel // If component supports it, otherwise label prop undefined
                                 />
-                            </TouchableOpacity>
+                            </View>
                         </View>
                     )}
 
@@ -177,7 +178,9 @@ const AuthScreen = () => {
                             if (isResetPassword) {
                                 setIsResetPassword(false);
                             } else {
-                                setIsLogin(!isLogin); 
+                                setIsLogin(!isLogin);
+                                setEmail('');
+                                setPassword('');
                             }
                             setErrorMessage(''); 
                         }} 

@@ -5,6 +5,7 @@ import { COLORS, SIZES } from '../constants/theme';
 import firebase from 'firebase/compat/app';
 import 'firebase/compat/auth';
 import { useAuth } from '../context/AuthContext';
+import DelayedMaskPasswordInput from '../components/DelayedMaskPasswordInput';
 
 const ChangePasswordScreen = ({ navigation }) => {
     const { user } = useAuth();
