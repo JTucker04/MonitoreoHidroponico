@@ -60,6 +60,7 @@ const AuthScreen = () => {
                 const userCredential = await auth.createUserWithEmailAndPassword(email, password);
                 
                 // Enviar correo de verificación
+                auth.languageCode = 'es'; // Forzar español nuevamente justo antes de enviar
                 await userCredential.user.sendEmailVerification();
                 
                 // Éxito: notifica y el App.js navega automáticamente.
@@ -86,6 +87,7 @@ const AuthScreen = () => {
         }
 
         try {
+            auth.languageCode = 'es'; // Forzar español
             await auth.sendPasswordResetEmail(email);
             Alert.alert("Correo enviado", "Revisa tu bandeja de entrada para restablecer tu contraseña.");
             setIsResetPassword(false);

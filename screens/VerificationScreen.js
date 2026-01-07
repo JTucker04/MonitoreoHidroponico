@@ -30,17 +30,36 @@ const VerificationScreen = ({ onVerified }) => {
         }
     };
 
+    const [timer, setTimer] = useState(0);
+
+    // Efecto para el contador regresivo
+    React.useEffect(() => {
+        let interval = null;
+        if (timer > 0) {
+            interval = setInterval(() => {
+                setTimer((prev) => prev - 1);
+            }, 1000);
+        } else {
+            clearInterval(interval);
+        }
+        return () => clearInterval(interval);
+    }, [timer]);
+
     const resendEmail = async () => {
+        if (timer > 0) return; // Prevenir clicks extra
+
         setLoading(true);
         try {
+            auth.languageCode = 'es'; 
             await auth.currentUser.sendEmailVerification();
             Alert.alert("Enviado", "Se ha enviado un nuevo correo de verificación.");
+            setTimer(60); // Iniciar cuenta regresiva de 60 segundos
         } catch (error) {
             console.error("Resend error:", error);
             if (error.code === 'auth/too-many-requests') {
-                Alert.alert("Espera un momento", "Has solicitado demasiados correos. Espera unos minutos.");
+                Alert.alert("Espera un momento", "Has solicitado muchos correos. El sistema te ha bloqueado temporalmente.");
             } else {
-                Alert.alert("Error", "No se pudo enviar el correo.");
+                Alert.alert("Error", "No se pudo enviar el correo: " + error.message);
             }
         } finally {
             setLoading(false);
@@ -72,11 +91,17 @@ const VerificationScreen = ({ onVerified }) => {
                 </TouchableOpacity>
 
                 <TouchableOpacity 
-                    style={styles.secondaryButton} 
+                    style={[styles.secondaryButton, (loading || timer > 0) && { opacity: 0.6, borderColor: '#ccc' }]} 
                     onPress={resendEmail}
-                    disabled={loading}
+                    disabled={loading || timer > 0}
                 >
-                    {loading ? <ActivityIndicator color="#1a4d2e" /> : <Text style={styles.secondaryButtonText}>Reenviar correo</Text>}
+                    {loading ? (
+                        <ActivityIndicator color="#1a4d2e" />
+                    ) : (
+                        <Text style={[styles.secondaryButtonText, (timer > 0) && { color: '#888' }]}>
+                            {timer > 0 ? `Reenviar en ${timer}s` : "Reenviar correo"}
+                        </Text>
+                    )}
                 </TouchableOpacity>
 
                 <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
