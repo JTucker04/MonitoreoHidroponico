@@ -29,9 +29,11 @@ export const AuthProvider = ({ children }) => {
     const reloadUser = async () => {
         if (auth.currentUser) {
             await auth.currentUser.reload();
-            // Forzar actualización copiando el objeto
-            setUser({ ...auth.currentUser });
-            return auth.currentUser;
+            // Truco para forzar re-render manteniendo los métodos del prototipo (updatePassword, etc.)
+            // Creamos un nuevo objeto con el mismo prototipo y copiamos las propiedades
+            const updatedUser = Object.assign(Object.create(Object.getPrototypeOf(auth.currentUser)), auth.currentUser);
+            setUser(updatedUser);
+            return updatedUser;
         }
     };
 

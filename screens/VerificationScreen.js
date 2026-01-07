@@ -10,10 +10,15 @@ const VerificationScreen = ({ onVerified }) => {
     const checkVerification = async () => {
         setChecking(true);
         try {
-            await auth.currentUser.reload(); // Recarga el usuario para obtener el estado más reciente
-            if (auth.currentUser.emailVerified) {
+            // Usamos la función del contexto para recargar y actualizar el estado global
+            if (onVerified) {
+                await onVerified();
+            }
+            
+            // Verificamos directamente sobre la fuente de verdad tras la recarga
+            if (auth.currentUser && auth.currentUser.emailVerified) {
                 console.log("VerificationScreen: User verified!");
-                if (onVerified) onVerified();
+                // AppNavigator desmontará esta pantalla automáticamente al detectar el cambio de usuario
             } else {
                 Alert.alert("Aviso", "Aún no se ha verificado el correo. Revisa tu bandeja de entrada.");
             }
