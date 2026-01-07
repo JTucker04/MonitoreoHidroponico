@@ -14,15 +14,35 @@ const firebaseConfig = {
   measurementId: "G-77C5D9Z0PH"
 };
 
-// Inicializar Firebase (Compat)
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { initializeAuth, getReactNativePersistence } from 'firebase/auth';
+
+// ... config ...
+
+// Inicializar Firebase (Compat + Persistence)
+let app;
 if (!firebase.apps.length) {
   console.log("Firebase: Initializing app...");
-  firebase.initializeApp(firebaseConfig);
+  app = firebase.initializeApp(firebaseConfig);
+  
+  // Configurar persistencia explícitamente para React Native
+  try {
+    initializeAuth(app, {
+      persistence: getReactNativePersistence(AsyncStorage)
+    });
+    console.log("Firebase: Auth initialized with AsyncStorage persistence");
+  } catch (e) {
+    console.log("Firebase: Auth already initialized or error", e);
+  }
+
 } else {
   console.log("Firebase: App already initialized");
+  app = firebase.app();
 }
 
 const auth = firebase.auth();
+auth.languageCode = 'es'; // Configurar idioma de correos a Español
+
 console.log("Firebase Config: Auth instance created:", auth ? "YES" : "NO");
 if (auth) {
     console.log("Firebase Config: Auth methods:", Object.keys(auth).filter(k => k.startsWith('sign')));

@@ -88,14 +88,10 @@ const SettingsScreen = ({ navigation }) => {
 
                     <TouchableOpacity 
                         style={styles.navRow} 
-                        onPress={() => {
-                            auth.sendPasswordResetEmail(user.email)
-                                .then(() => Alert.alert("Correo enviado", "Revisa tu bandeja de entrada para cambiar tu contraseña."))
-                                .catch(e => Alert.alert("Error", e.message));
-                        }}
+                        onPress={() => navigation.navigate('ChangePassword')}
                     >
                         <Text style={[styles.label, {color: COLORS.primary}]}>Cambiar Contraseña</Text>
-                        <Ionicons name="mail-outline" size={20} color={COLORS.primary} />
+                        <Ionicons name="key-outline" size={20} color={COLORS.primary} />
                     </TouchableOpacity>
 
                     <TouchableOpacity 

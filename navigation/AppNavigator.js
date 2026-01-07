@@ -12,6 +12,7 @@ import NotificationsScreen from '../screens/NotificationsScreen';
 import VerificationScreen from '../screens/VerificationScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 import AlertSettingsScreen from '../screens/AlertSettingsScreen';
+import ChangePasswordScreen from '../screens/ChangePasswordScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -37,6 +38,7 @@ export default function AppNavigator() {
                             <Stack.Screen name="Notifications" component={NotificationsScreen} />
                             <Stack.Screen name="Settings" component={SettingsScreen} />
                             <Stack.Screen name="AlertSettings" component={AlertSettingsScreen} />
+                            <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
                         </>
                     ) : (
                         <Stack.Screen name="Verification">
