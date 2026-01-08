@@ -48,6 +48,8 @@ const SettingsScreen = ({ navigation }) => {
     const dynamicRows = { backgroundColor: colors.cardBg };
     const dynamicText = { color: colors.textPrimary };
     const dynamicSubText = { color: colors.textSecondary };
+    // Ajuste para títulos de sección: En dark mode usar color primario (verde brillante) o texto claro
+    const sectionTitleStyle = { color: isDarkMode ? colors.textPrimary : COLORS.secondary };
 
     return (
         <SafeAreaView style={{flex: 1, backgroundColor: colors.background}} edges={['top', 'left', 'right']}>
@@ -61,7 +63,7 @@ const SettingsScreen = ({ navigation }) => {
 
                 {/* --- SECCIÓN PREFERENCIAS VISUALES (NUEVA) --- */}
                 <View style={styles.section}>
-                    <Text style={styles.sectionTitle}>Apariencia</Text>
+                    <Text style={[styles.sectionTitle, sectionTitleStyle]}>Apariencia</Text>
                     <View style={[styles.row, dynamicRows]}>
                         <View style={{flexDirection: 'row', alignItems: 'center'}}>
                             <View style={[styles.iconBox, {backgroundColor: isDarkMode ? '#333' : '#eee'}]}>
@@ -82,7 +84,7 @@ const SettingsScreen = ({ navigation }) => {
 
                 {/* ... existing sections ... */}
                 <View style={styles.section}>
-                    <Text style={styles.sectionTitle}>Sistema Hidropónico</Text>
+                    <Text style={[styles.sectionTitle, sectionTitleStyle]}>Sistema Hidropónico</Text>
                     
                     <View style={[styles.row, dynamicRows]}>
                         <View>
@@ -104,7 +106,7 @@ const SettingsScreen = ({ navigation }) => {
                 </View>
 
                 <View style={styles.section}>
-                    <Text style={styles.sectionTitle}>Cuenta</Text>
+                    <Text style={[styles.sectionTitle, sectionTitleStyle]}>Cuenta</Text>
                     
                     <View style={[styles.row, dynamicRows]}>
                         <View style={{flexDirection: 'row', alignItems: 'center'}}>
@@ -141,7 +143,7 @@ const SettingsScreen = ({ navigation }) => {
                 </View>
 
                 <View style={styles.section}>
-                    <Text style={styles.sectionTitle}>Notificaciones</Text>
+                    <Text style={[styles.sectionTitle, sectionTitleStyle]}>Notificaciones</Text>
                     
                     <View style={[styles.row, dynamicRows]}>
                         <View>
