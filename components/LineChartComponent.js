@@ -87,7 +87,8 @@ const LineChartComponent = ({ title, data, color, unit, textColor = '#333', back
                 }
             }}
             bezier 
-            style={[styles.chartStyle, { marginLeft: -35, paddingRight: 35 }]} // Mayor tracción a izquierda y compensación derecha
+            // Volvemos a -35 uniforme para ocultar el espacio reservado interno de la librería
+            style={[styles.chartStyle, { marginLeft: -35, paddingRight: 35 }]} 
             withInnerLines={true}
             withOuterLines={false}
             withVerticalLabels={true}
@@ -110,13 +111,13 @@ const LineChartComponent = ({ title, data, color, unit, textColor = '#333', back
                 </View>
 
                 {/* CONTENIDO GRÁFICO (Flexible) */}
-                <View style={{ flex: 1, overflow: 'hidden' }}>
+                <View style={{ flex: 1, overflow: 'hidden', marginLeft: scrollable ? 10 : 0 }}>
                     {scrollable ? (
                         <ScrollView 
                             ref={scrollViewRef} // Asignar Ref
                             horizontal 
                             showsHorizontalScrollIndicator={false} 
-                            contentContainerStyle={{ paddingLeft: 0 }}
+                            contentContainerStyle={{ alignItems: 'center', paddingLeft: 0 }} 
                             onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: false })} // Auto-scroll al final
                         >
                             {renderChart(Math.max(screenWidth - 80, data.labels.length * 60))}
