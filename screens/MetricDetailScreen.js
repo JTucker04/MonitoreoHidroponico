@@ -11,6 +11,7 @@ import { useTheme } from '../context/ThemeContext';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Platform, StatusBar } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
 
 const MetricDetailScreen = ({ route }) => {
     const navigation = useNavigation();
@@ -23,18 +24,105 @@ const MetricDetailScreen = ({ route }) => {
     // ... existing logic ...
     const [timeRange, setTimeRange] = React.useState('recent');
 
-    const { chartData } = useMonitoringData();
+    const [selectedDate, setSelectedDate] = React.useState(new Date());
+    const [showDatePicker, setShowDatePicker] = React.useState(false);
+
+    const onDateChange = (event, date) => {
+        setShowDatePicker(false);
+        if (date) {
+            if (date > new Date()) return; 
+            setSelectedDate(date);
+        }
+    };
+
+    const { chartData, historyData } = useMonitoringData(); // Acceder a data cruda
     const fullData = (metricKey && chartData && chartData[metricKey]) ? chartData[metricKey] : (route.params.data || { labels: [], data: [] });
+
+    // Helper para formatear fecha visual
+    const formatDate = (date) => {
+        return date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+    };
+
+    // Helper para cambiar día (Limitado a no superar hoy)
+    const changeDate = (days) => {
+        const newDate = new Date(selectedDate);
+        newDate.setDate(newDate.getDate() + days);
+        
+        // Evitar fechas futuras
+        if (newDate > new Date()) return;
+        
+        setSelectedDate(newDate);
+    };
 
     // ... memo and stats logic ...
     const displayedData = React.useMemo(() => {
-        if (!fullData || !fullData.labels) return { labels: [], data: [] };
-        const sliceCount = timeRange === 'recent' ? -10 : -50; 
-        return {
-            labels: fullData.labels.slice(sliceCount),
-            data: fullData.data.slice(sliceCount)
-        };
-    }, [fullData, timeRange]);
+        // MODO RECIENTE: Últimos 6 puntos
+        if (timeRange === 'recent') {
+             if (!fullData || !fullData.labels) return { labels: [], data: [] };
+             return {
+                labels: fullData.labels.slice(-6),
+                data: fullData.data.slice(-6)
+            };
+        }
+        
+        // MODO POR DÍA (EXTENDIDO)
+        if (timeRange === 'full') {
+            const isToday = selectedDate.toDateString() === new Date().toDateString();
+            
+            // 1. Buscar en historyData (La fuente de verdad para histórico)
+            if (historyData && historyData.length > 0) {
+                const startOfDay = new Date(selectedDate); 
+                startOfDay.setHours(0,0,0,0);
+                
+                const endOfDay = new Date(selectedDate);
+                endOfDay.setHours(23,59,59,999);
+
+                // Filtrar records del día seleccionado
+                const dayRecords = historyData.filter(r => r.timestamp >= startOfDay.getTime() && r.timestamp <= endOfDay.getTime());
+                
+                if (dayRecords.length > 0) {
+                    // Mapear a formato de gráfica
+                    const labels = [];
+                    const data = [];
+                    dayRecords.forEach(r => {
+                        const d = new Date(r.timestamp);
+                        const timeLabel = `${d.getHours()}:${d.getMinutes() < 10 ? '0' : ''}${d.getMinutes()}`;
+                        labels.push(timeLabel);
+                        
+                        let val = 0;
+                        if (metricKey === 'water') val = r.waterPercent;
+                        else if (metricKey === 'ph') val = r.phValue;
+                        else if (metricKey === 'ce') val = r.ceValue;
+                        else if (metricKey === 'temp') val = r.tempValue;
+                        else if (metricKey === 'humidity') val = r.humidityValue;
+                        
+                        data.push(val || 0);
+                    });
+                    return { labels, data };
+                }
+            }
+
+            // 2. Fallback mejorado: Usar chartData PERO filtrar para que solo sean datos de HOY
+            // Si usamos "live data" (chartData), debemos asegurarnos de no mezclar cosas de ayer si la app lleva abierta mucho tiempo
+            if (isToday && fullData && fullData.labels && fullData.labels.length > 0) {
+                 // Como chartData.labels son strings HH:MM, no tienen fecha. 
+                 // Asumimos que chartData se resetea o gestiona en contexto. 
+                 // Pero para ser seguros, si es hoy, mostramos pero solo si coincide. 
+                 // O simplemente mostramos los últimos 50 puntos asumiendo que son recientes.
+                 
+                 // FIX: Para visualización correcta de "HOY", confiamos en que chartData es lo reciente.
+                 return {
+                    labels: fullData.labels.slice(-50), 
+                    data: fullData.data.slice(-50)
+                };
+            }
+
+            // 3. Retornar vacío si no cumple nada
+            return { labels: [], data: [] };
+        }
+
+        return { labels: [], data: [] };
+    }, [fullData, timeRange, historyData, selectedDate, metricKey]);
 
     const calculateStats = () => {
         if (!displayedData || displayedData.data.length === 0) return { min: 0, max: 0, avg: 0 };
@@ -47,7 +135,7 @@ const MetricDetailScreen = ({ route }) => {
     };
 
     const stats = calculateStats();
-    
+
     // Dynamic Styles based on theme
     const containerStyle = { backgroundColor: colors.background };
     const cardStyle = { backgroundColor: colors.cardBg, shadowColor: isDarkMode ? "#000" : "#000" };
@@ -88,6 +176,42 @@ const MetricDetailScreen = ({ route }) => {
                     </TouchableOpacity>
                 </View>
 
+
+                {/* Selector de Fecha (Solo en Extendido) */}
+                {timeRange === 'full' && (
+                    <View style={[styles.dateSelector, cardStyle]}>
+                        <TouchableOpacity onPress={() => changeDate(-1)} style={styles.dateArrow}>
+                            <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
+                        </TouchableOpacity>
+                        
+                        <TouchableOpacity 
+                            style={styles.dateDisplay} 
+                            onPress={() => setShowDatePicker(true)} // Abrir calendario
+                        >
+                            <Ionicons name="calendar-outline" size={16} color={colors.textSecondary} style={{marginRight: 8}} />
+                            <Text style={[styles.dateText, { color: colors.textPrimary }]}>{formatDate(selectedDate)}</Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity 
+                            onPress={() => changeDate(1)} 
+                            style={[styles.dateArrow, { opacity: selectedDate.toDateString() === new Date().toDateString() ? 0.3 : 1 }]}
+                            disabled={selectedDate.toDateString() === new Date().toDateString()}
+                        >
+                             <Ionicons name="chevron-forward" size={24} color={colors.textPrimary} />
+                        </TouchableOpacity>
+
+                        {showDatePicker && (
+                            <DateTimePicker
+                                value={selectedDate}
+                                mode="date"
+                                display="default"
+                                maximumDate={new Date()} // Bloquear futuro
+                                onChange={onDateChange}
+                            />
+                        )}
+                    </View>
+                )}
+
                 <View style={[styles.statsContainer, cardStyle]}>
                     <View style={styles.statItem}>
                         <Text style={[styles.statLabel, textSecondary]}>Mínimo</Text>
@@ -108,14 +232,22 @@ const MetricDetailScreen = ({ route }) => {
                         {timeRange === 'recent' ? 'Últimos Puntos' : 'Historial Completo'}
                     </Text>
                     
-                    <LineChartComponent 
-                        title="" 
-                        data={displayedData} 
-                        color={color} 
-                        unit={unit} 
-                        textColor={colors.textSecondary} 
-                        backgroundColor={colors.cardBg}
-                    />
+                    {displayedData.labels.length > 0 ? (
+                        <LineChartComponent 
+                            title="" 
+                            data={displayedData} 
+                            color={color} 
+                            unit={unit} 
+                            textColor={colors.textSecondary} 
+                            backgroundColor={colors.cardBg}
+                            scrollable={timeRange === 'full'}
+                        />
+                    ) : (
+                        <View style={{ padding: 20, alignItems: 'center', height: 220, justifyContent: 'center' }}>
+                            <Ionicons name="stats-chart-outline" size={48} color={colors.textSecondary} style={{ opacity: 0.5, marginBottom: 10 }} />
+                            <Text style={{ color: colors.textSecondary, textAlign: 'center' }}>No hay datos registrados para este día.</Text>
+                        </View>
+                    )}
                 </View>
             </View>
         </ScrollView>
@@ -156,6 +288,30 @@ const styles = StyleSheet.create({
     rangeTextActive: {
         color: COLORS.primary,
         fontWeight: 'bold'
+    },
+    dateSelector: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginHorizontal: 40,
+        marginBottom: 20,
+        backgroundColor: 'white',
+        borderRadius: 15,
+        padding: 5,
+        elevation: 2
+    },
+    dateArrow: {
+        padding: 10,
+    },
+    dateDisplay: {
+        flexDirection: 'row',
+        alignItems: 'center'
+    },
+    dateText: {
+        fontSize: 14,
+        fontWeight: 'bold',
+        color: COLORS.primary,
+        textTransform: 'capitalize'
     },
     // ... rest of styles
     header: {

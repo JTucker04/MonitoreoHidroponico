@@ -45,7 +45,11 @@ export const subscribeToHistoryData = (callback, onError) => {
 /**
  * Genera datos simulados localmente (Síncrono)
  */
-export const generateSimulatedData = () => {
+/**
+ * Genera datos simulados localmente (Síncrono)
+ * @param {number} hourOffset - Horas hacia atrás (opcional)
+ */
+export const generateSimulatedData = (hourOffset = 0) => {
     // 1. Decidir si simular un estado crítico (25% de probabilidad)
     const isCritical = Math.random() < 0.25;
 
@@ -72,6 +76,9 @@ export const generateSimulatedData = () => {
     }
 
     const nuevoWaterLiters = Math.floor((nuevoWaterPercent / 100) * 50);
+    
+    // Calcular timestamp: Ahora menos Offset en horas
+    const timestamp = Date.now() - (hourOffset * 60 * 60 * 1000);
 
     return {
         waterPercent: nuevoWaterPercent,
@@ -80,8 +87,22 @@ export const generateSimulatedData = () => {
         ceValue: nuevoCE,
         tempValue: nuevaTemp,
         humidityValue: nuevaHumidity,
-        timestamp: Date.now()
+        timestamp: timestamp
     };
+};
+
+// Helper para poblar historial pasado (DEBUG ONLY)
+export const populateFakeHistory = async () => {
+    console.log("Generando historial falso para pruebas...");
+    const updates = {};
+    const historyKey = historyRef.key;
+    
+    // Generar 24 puntos para AYER (uno cada hora)
+    for (let i = 0; i < 24; i++) {
+        const data = generateSimulatedData(24 + i); // 24h atrás + i horas
+        await historyRef.push(data);
+    }
+    console.log("Historial falso inyectado.");
 };
 
 /**
@@ -90,6 +111,11 @@ export const generateSimulatedData = () => {
 export const saveSimulatedData = async (datosSimulados) => {
     await currentRef.set(datosSimulados);
     await historyRef.push(datosSimulados);
+};
+
+// Guardar solo en historial (para no afectar 'current')
+export const saveHistoricalRecord = async (data) => {
+    await historyRef.push(data);
 };
 
 export const simulateSensorReading = async () => {

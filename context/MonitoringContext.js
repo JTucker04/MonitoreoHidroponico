@@ -1,11 +1,12 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
-import { subscribeToCurrentData, subscribeToHistoryData, generateSimulatedData, saveSimulatedData } from '../services/firebaseService';
+import { subscribeToCurrentData, subscribeToHistoryData, generateSimulatedData, saveSimulatedData, populateFakeHistory, saveHistoricalRecord } from '../services/firebaseService';
 import { useNotifications } from './NotificationContext';
 import { useSettings } from './SettingsContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const CHART_CACHE_KEY = 'CHART_DATA_CACHE';
 const CURRENT_DATA_CACHE_KEY = 'CURRENT_DATA_CACHE';
+const HISTORY_DATA_CACHE_KEY = 'HISTORY_DATA_CACHE';
 
 const MonitoringContext = createContext();
 
@@ -33,6 +34,9 @@ export const MonitoringProvider = ({ children }) => {
         temp: { labels: [], data: [] },
         humidity: { labels: [], data: [] },
     });
+
+    const [historyData, setHistoryData] = useState([]); // Array de objetos crudos para manipular
+
 
     const [loading, setLoading] = useState(true);
     const [connectionStatus, setConnectionStatus] = useState("Conectando...");
@@ -109,6 +113,8 @@ export const MonitoringProvider = ({ children }) => {
         // Guardar TODOS los puntos recibidos (la vista decide cuántos mostrar)
         console.log(`[MonitoringContext] Processed ${labels.length} history points.`);
 
+        setHistoryData(records); // Persistir records ordenados para filtros
+
         setChartData({
             water: { labels: labels, data: waterPts },
             ph: { labels: labels, data: phPts },
@@ -139,9 +145,12 @@ export const MonitoringProvider = ({ children }) => {
                 humidity: { labels: [...prev.humidity.labels || [], timeLabel], data: [...prev.humidity.data || [], newData.humidityValue] },
             }));
 
+            // ALSO Update History Data for filtering consistency
+            setHistoryData(prev => [...prev, newData]);
+
             checkAlerts(newData);
 
-            // 3. GUARDAR EN NUBE (Segundo plano, no await bloqueante visual)
+            // 3. GUARDAR EN NUBE (Segundo plano)
             try {
                 await saveSimulatedData(newData);
                 console.log("Datos sincronizados con la nube.");
@@ -166,9 +175,10 @@ export const MonitoringProvider = ({ children }) => {
 
             try {
                 // 1. Cargar Caché
-                const [cachedCurrent, cachedChart] = await Promise.all([
+                const [cachedCurrent, cachedChart, cachedHistory] = await Promise.all([
                     AsyncStorage.getItem(CURRENT_DATA_CACHE_KEY),
-                    AsyncStorage.getItem(CHART_CACHE_KEY)
+                    AsyncStorage.getItem(CHART_CACHE_KEY),
+                    AsyncStorage.getItem(HISTORY_DATA_CACHE_KEY)
                 ]);
 
                 if (isMounted) {
@@ -177,6 +187,11 @@ export const MonitoringProvider = ({ children }) => {
                         setCurrentData(JSON.parse(cachedCurrent));
                     } else {
                         console.log("[MonitoringContext] CACHE MISS: Current Data");
+                    }
+
+                    if (cachedHistory) {
+                         console.log("[MonitoringContext] CACHE HIT: History Data");
+                         setHistoryData(JSON.parse(cachedHistory));
                     }
 
                     if (cachedChart) {
@@ -240,6 +255,12 @@ export const MonitoringProvider = ({ children }) => {
         }
     }, [chartData]);
 
+    useEffect(() => {
+        if (historyData.length > 0) {
+            AsyncStorage.setItem(HISTORY_DATA_CACHE_KEY, JSON.stringify(historyData)).catch(e => console.warn(e));
+        }
+    }, [historyData]);
+
     // Renderizar null hasta que la caché inicial se haya intentado leer
     // Esto evita que la UI "parpadee" con 0s y luego muestre los datos.
     if (!appIsReady) {
@@ -250,7 +271,8 @@ export const MonitoringProvider = ({ children }) => {
         <MonitoringContext.Provider value={{
             currentData,
             chartData,
-            loading, // Loading ahora indica "esperando datos nuevos de la red" si se quiere, o se puede quitar
+            historyData, // Recurperado
+            loading, 
             connectionStatus,
             triggerSimulation
         }}>
