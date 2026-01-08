@@ -25,8 +25,12 @@ const NotificationsScreen = () => {
         
         let iconColor = COLORS.primary;
 
-        if (item.title.includes('Agua')) { iconColor = COLORS.info; }
-        if (item.title.includes('pH')) { iconColor = COLORS.warning; }
+        const title = item.title || "";
+        if (title.includes('Agua') || title.includes('Nivel')) { iconColor = COLORS.info; } // Azul
+        else if (title.includes('Temperatura')) { iconColor = COLORS.danger; } // Rojo
+        else if (title.includes('Humedad')) { iconColor = '#9C27B0'; } // Morado
+        else if (title.includes('Conductividad') || title.includes('CE')) { iconColor = COLORS.warning; } // Amarillo
+        else if (title.includes('pH')) { iconColor = COLORS.success; } // Verde
 
         // Color de tarjeta (leída/no leída) adaptado al tema
         const cardBg = colors.cardBg;
