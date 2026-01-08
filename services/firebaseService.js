@@ -26,8 +26,9 @@ export const subscribeToCurrentData = (callback, onError) => {
  * @returns {function} Función para desuscribirse
  */
 export const subscribeToHistoryData = (callback, onError) => {
-    // Limitamos a los últimos 50 para tener mejor gráfica (aprox 24h si son lecturas cada 30min)
-    const query = historyRef.limitToLast(50);
+    // Limitamos a los últimos 2000 para garantizar que cargue días anteriores si hay muchos datos
+    // 50 era muy poco si generamos datos cada segundo en pruebas.
+    const query = historyRef.limitToLast(2000);
     const handleData = (snapshot) => {
         const data = snapshot.val();
         console.log(`[firebaseService] History event received. Data exists? ${!!data}`);

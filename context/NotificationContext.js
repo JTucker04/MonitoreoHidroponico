@@ -3,6 +3,7 @@ import * as Notifications from 'expo-notifications';
 import { useSettings } from './SettingsContext';
 import { useAuth } from './AuthContext';
 import { saveNotification, subscribeToNotifications, clearNotifications, markNotificationsRead } from '../services/firebaseService';
+import { auth } from '../constants/firebaseConfig';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const NOTIFICATIONS_CACHE_KEY = 'NOTIFICATIONS_CACHE';
@@ -117,23 +118,16 @@ export const NotificationProvider = ({ children }) => {
         setNotifications(prev => [newNotif, ...prev]);
         setUnreadCount(prev => prev + 1);
 
-        // Guardar en Nube si hay usuario
-        const currentUser = user || auth.currentUser; // Fallback directo a Firebase Auth (necesitamos importar auth si lo usamos, pero auth es global en services... espera, AuthContext no exporta auth directamente, pero podemos importarlo de firebaseConfig si hiciera falta. 
-        // En el código anterior usé auth.currentUser. Para que funcione necesito importar auth.
-        // Espera, useAuth usa useContext. AuthContext exporta user.
-        // Si quiero usar auth.currentUser directo, necesito importar { auth } from '../constants/firebaseConfig'.
+        // Guardar en Nube si hay usuario (Contexto o Directo de Firebase)
+        const currentUser = user || auth.currentUser; 
         
-        // CORRECCION: Importar auth arriba o usar solo user.
-        // Por seguridad y simplicidad, usaré solo 'user' del contexto, ya que AuthProvider debería ser rápido.
-        // Si falla, el fallback es solo local.
-        
-        if (user && user.uid) {
-             console.log(`[NotificationContext] Saving to Firebase for user ${user.uid}...`);
-             saveNotification(user.uid, newNotif)
+        if (currentUser && currentUser.uid) {
+             console.log(`[NotificationContext] Saving to Firebase for user ${currentUser.uid}...`);
+             saveNotification(currentUser.uid, newNotif)
                  .then(() => console.log("[NotificationContext] Saved to Firebase successfully."))
                  .catch(e => console.error("[NotificationContext] Firebase Save Error:", e));
         } else {
-             console.warn("[NotificationContext] No user logged in (Context). Data is local-only temporarily.");
+             console.warn("[NotificationContext] No user logged in. Notification saved LOCALLY only.");
         }
         
         // Actualizar tiempo para este título específico
