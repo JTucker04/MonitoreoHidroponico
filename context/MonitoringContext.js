@@ -23,7 +23,7 @@ export const MonitoringProvider = ({ children }) => {
     }, [settings, sendAlert]);
 
     const [currentData, setCurrentData] = useState({
-        waterPercent: 0, waterLiters: 0, phValue: 0, ceValue: 0, tempValue: 0
+        waterPercent: 0, waterLiters: 0, phValue: 0, ceValue: 0, tempValue: 0, humidityValue: 0
     });
     
     const [chartData, setChartData] = useState({
@@ -31,6 +31,7 @@ export const MonitoringProvider = ({ children }) => {
         ph: { labels: [], data: [] },
         ce: { labels: [], data: [] },
         temp: { labels: [], data: [] },
+        humidity: { labels: [], data: [] },
     });
 
     const [loading, setLoading] = useState(true);
@@ -64,6 +65,13 @@ export const MonitoringProvider = ({ children }) => {
         } else if (data.ceValue < currentSettings.ceMin) {
              sendAlertRef.current("⚡ Conductividad Baja", `La CE está baja: ${data.ceValue} mS/cm (<${currentSettings.ceMin})`, 'warning');
         }
+
+        // Alerta Humedad
+        if (data.humidityValue < currentSettings.humidityMin) {
+            sendAlertRef.current("💧 Humedad Baja", `La humedad relativa es baja: ${data.humidityValue}% (<${currentSettings.humidityMin}%)`, 'warning');
+        } else if (data.humidityValue > currentSettings.humidityMax) {
+            sendAlertRef.current("💦 Humedad Alta", `Exceso de humedad: ${data.humidityValue}% (>${currentSettings.humidityMax}%)`, 'danger');
+        }
     };
 
     // Procesar Histórico
@@ -81,6 +89,7 @@ export const MonitoringProvider = ({ children }) => {
         const phPts = [];
         const cePts = [];
         const tempPts = [];
+        const humidityPts = [];
 
         // Convertir objeto a array sorteado por timestamp
         const records = Object.values(dataObj).sort((a, b) => a.timestamp - b.timestamp);
@@ -94,6 +103,7 @@ export const MonitoringProvider = ({ children }) => {
             phPts.push(record.phValue || 0);
             cePts.push(record.ceValue || 0);
             tempPts.push(record.tempValue || 0);
+            humidityPts.push(record.humidityValue || 0);
         });
 
         // Guardar TODOS los puntos recibidos (la vista decide cuántos mostrar)
@@ -104,6 +114,7 @@ export const MonitoringProvider = ({ children }) => {
             ph: { labels: labels, data: phPts },
             ce: { labels: labels, data: cePts },
             temp: { labels: labels, data: tempPts },
+            humidity: { labels: labels, data: humidityPts },
         });
     };
 
@@ -125,6 +136,7 @@ export const MonitoringProvider = ({ children }) => {
                 ph: { labels: [...prev.ph.labels, timeLabel], data: [...prev.ph.data, newData.phValue] },
                 ce: { labels: [...prev.ce.labels, timeLabel], data: [...prev.ce.data, newData.ceValue] },
                 temp: { labels: [...prev.temp.labels, timeLabel], data: [...prev.temp.data, newData.tempValue] },
+                humidity: { labels: [...prev.humidity.labels || [], timeLabel], data: [...prev.humidity.data || [], newData.humidityValue] },
             }));
 
             checkAlerts(newData);
@@ -169,7 +181,13 @@ export const MonitoringProvider = ({ children }) => {
 
                     if (cachedChart) {
                         console.log("[MonitoringContext] CACHE HIT: Chart Data");
-                        setChartData(JSON.parse(cachedChart));
+                        const parsedChart = JSON.parse(cachedChart);
+                        // Merge with default structure to avoid missing keys (like humidity in old caches)
+                        setChartData(prev => ({
+                            ...prev,
+                            ...parsedChart,
+                            humidity: parsedChart.humidity || { labels: [], data: [] } 
+                        }));
                     }
                 }
             } catch (e) {

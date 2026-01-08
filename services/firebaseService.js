@@ -49,7 +49,7 @@ export const generateSimulatedData = () => {
     // 1. Decidir si simular un estado crítico (25% de probabilidad)
     const isCritical = Math.random() < 0.25;
 
-    let nuevoWaterPercent, nuevoPH, nuevoCE, nuevaTemp;
+    let nuevoWaterPercent, nuevoPH, nuevoCE, nuevaTemp, nuevaHumidity;
 
     if (isCritical) {
         // Generar valores locos para probar alertas
@@ -61,12 +61,14 @@ export const generateSimulatedData = () => {
         
         nuevoCE = parseFloat((Math.random() * (4.0 - 2.8) + 2.8).toFixed(1)); // > 3.0 es alto
         nuevaTemp = Math.floor(Math.random() * (35 - 5) + 5); // 5-35°C (Alerta <10 o >28)
+        nuevaHumidity = Math.floor(Math.random() * (95 - 20) + 20); // Random humidity
     } else {
         // Valores normales/óptimos
         nuevoWaterPercent = Math.floor(Math.random() * (90 - 60) + 60); 
         nuevoPH = parseFloat((Math.random() * (7.0 - 5.8) + 5.8).toFixed(1)); 
         nuevoCE = parseFloat((Math.random() * (2.2 - 1.2) + 1.2).toFixed(1)); 
         nuevaTemp = Math.floor(Math.random() * (26 - 21) + 21);
+        nuevaHumidity = Math.floor(Math.random() * (80 - 40) + 40); // 40-80% Optimal
     }
 
     const nuevoWaterLiters = Math.floor((nuevoWaterPercent / 100) * 50);
@@ -77,6 +79,7 @@ export const generateSimulatedData = () => {
         phValue: nuevoPH,
         ceValue: nuevoCE,
         tempValue: nuevaTemp,
+        humidityValue: nuevaHumidity,
         timestamp: Date.now()
     };
 };

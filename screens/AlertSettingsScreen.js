@@ -139,6 +139,12 @@ const AlertSettingsScreen = ({ navigation }) => {
                         <Text style={[styles.sectionHeader, textSecondary]}>🌡️ Temperatura (Max)</Text>
                         <ConfigRow label="Alerta >" value={localSettings.tempMax} onChange={v => updateVal('tempMax', v)} unit="°C" disabled={!customMode} colors={colors} isDarkMode={isDarkMode} />
                     </View>
+
+                    <View style={styles.section}>
+                        <Text style={[styles.sectionHeader, textSecondary]}>💧 Humedad Relativa</Text>
+                        <ConfigRow label="Mínimo" value={localSettings.humidityMin} onChange={v => updateVal('humidityMin', v)} unit="%" disabled={!customMode} colors={colors} isDarkMode={isDarkMode} />
+                        <ConfigRow label="Máximo" value={localSettings.humidityMax} onChange={v => updateVal('humidityMax', v)} unit="%" disabled={!customMode} colors={colors} isDarkMode={isDarkMode} />
+                    </View>
     
                     <View style={styles.section}>
                         <Text style={[styles.sectionHeader, textSecondary]}>💧 Nivel de Agua (Min)</Text>

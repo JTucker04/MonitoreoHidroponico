@@ -9,11 +9,12 @@ import { COLORS, SIZES } from '../constants/theme';
 import { Ionicons } from '@expo/vector-icons';
 
 // Importar componentes
-import WaterLevelIndicator from '../components/WaterLevelIndicator';
+import WaterLevelBar from '../components/WaterLevelBar'; // NUEVO COMPONENTE
 import PHIndicator from '../components/PHIndicator';
 import CEIndicator from '../components/CEIndicator';
 import TempIndicator from '../components/TempIndicator';
-// LineChartComponent eliminado de esta vista para limpieza
+import HumidityIndicator from '../components/HumidityIndicator'; // NUEVO
+// GradientCard eliminado de esta vista para limpieza
 
 import { useTheme } from '../context/ThemeContext';
 
@@ -89,24 +90,25 @@ const DashboardScreen = () => {
             </View>
             
             <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Estado Actual</Text>
-            <View style={styles.indicatorsGrid}>
-                {/* AGUA */}
-                <TouchableOpacity 
-                    style={styles.cardContainer}
-                    onPress={() => navigation.navigate('MetricDetail', {
-                        title: 'Nivel de Agua',
-                        currentValue: currentData.waterPercent,
-                        unit: '%',
-                        data: chartData.water,
-                        metricKey: 'water',
-                        color: COLORS.info,
-                        gradientColors: COLORS.gradWater,
-                        icon: 'water'
-                    })}
-                >
-                    <WaterLevelIndicator percentage={currentData.waterPercent || 0} liters={currentData.waterLiters || 0} />
-                </TouchableOpacity>
+            
+            {/* NUEVO DISEÑO: Barra de Agua arriba */}
+            <TouchableOpacity 
+                style={{ marginHorizontal: 15, marginBottom: 15 }}
+                onPress={() => navigation.navigate('MetricDetail', {
+                    title: 'Nivel de Agua',
+                    currentValue: currentData.waterPercent,
+                    unit: '%',
+                    data: chartData.water,
+                    metricKey: 'water',
+                    color: COLORS.info,
+                    gradientColors: COLORS.gradWater,
+                    icon: 'water'
+                })}
+            >
+                <WaterLevelBar percentage={currentData.waterPercent || 0} liters={currentData.waterLiters || 0} />
+            </TouchableOpacity>
 
+            <View style={styles.indicatorsGrid}>
                 {/* pH */}
                 <TouchableOpacity 
                     style={styles.cardContainer}
@@ -157,6 +159,24 @@ const DashboardScreen = () => {
                 >
                     <TempIndicator tempValue={currentData.tempValue || 0} />
                 </TouchableOpacity>
+
+                {/* NUEVO: HUMEDAD */}
+                <TouchableOpacity 
+                    style={styles.cardContainer}
+                    onPress={() => navigation.navigate('MetricDetail', {
+                        title: 'Humedad Relativa',
+                        currentValue: currentData?.humidityValue || 0,
+                        unit: '%',
+                        data: chartData?.humidity || { labels: [], data: [] },
+                        metricKey: 'humidity',
+                        color: '#673AB7', // Purple
+                        gradientColors: ['#673AB7', '#9575CD'],
+                        icon: 'cloudy'
+                    })}
+                >
+                    <HumidityIndicator humidityValue={currentData?.humidityValue || 0} />
+                </TouchableOpacity>
+
             </View>
 
             {/* BOTÓN SECRETO PARA LA PRESENTACIÓN */}

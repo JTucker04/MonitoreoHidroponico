@@ -21,6 +21,10 @@ export const DEFAULT_SETTINGS = {
     ceMin: 0.8,
     ceMax: 3.0,
 
+    // Humidity
+    humidityMin: 40,
+    humidityMax: 80,
+
     customAlerts: false, // Si es falso, los inputs estarán deshabilitados visualmente
     notificationsEnabled: true,
     tankCapacity: '50'
