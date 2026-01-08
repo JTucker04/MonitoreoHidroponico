@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -200,14 +200,44 @@ const MetricDetailScreen = ({ route }) => {
                              <Ionicons name="chevron-forward" size={24} color={colors.textPrimary} />
                         </TouchableOpacity>
 
-                        {showDatePicker && (
+                        {(showDatePicker && Platform.OS === 'android') && (
                             <DateTimePicker
                                 value={selectedDate}
                                 mode="date"
                                 display="default"
-                                maximumDate={new Date()} // Bloquear futuro
+                                maximumDate={new Date()} 
                                 onChange={onDateChange}
                             />
+                        )}
+
+                        {/* Modal personalizado para iOS para centrar el calendario */}
+                        {(showDatePicker && Platform.OS === 'ios') && (
+                            <Modal
+                                transparent={true}
+                                animationType="fade"
+                                visible={showDatePicker}
+                                onRequestClose={() => setShowDatePicker(false)}
+                            >
+                                <View style={styles.modalOverlay}>
+                                    <View style={[styles.modalContent, { backgroundColor: isDarkMode ? '#222' : 'white' }]}>
+                                        <DateTimePicker
+                                            value={selectedDate}
+                                            mode="date"
+                                            display="inline" // Calendario completo
+                                            maximumDate={new Date()} 
+                                            onChange={onDateChange}
+                                            themeVariant={isDarkMode ? 'dark' : 'light'}
+                                            style={{ width: 300, height: 300 }}
+                                        />
+                                        <TouchableOpacity 
+                                            onPress={() => setShowDatePicker(false)}
+                                            style={{ marginTop: 10, padding: 10, alignSelf: 'center' }}
+                                        >
+                                            <Text style={{ color: COLORS.primary, fontWeight: 'bold', fontSize: 16 }}>Cerrar</Text>
+                                        </TouchableOpacity>
+                                    </View>
+                                </View>
+                            </Modal>
                         )}
                     </View>
                 )}
@@ -392,6 +422,23 @@ const styles = StyleSheet.create({
         marginVertical: 10,
         marginLeft: 10,
     },
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    modalContent: {
+        width: '90%',
+        borderRadius: 20,
+        padding: 20,
+        alignItems: 'center',
+        elevation: 5,
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.25,
+        shadowRadius: 3.84,
+    }
 });
 
 export default MetricDetailScreen;
