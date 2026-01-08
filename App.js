@@ -7,18 +7,22 @@ import { SettingsProvider } from './context/SettingsContext';
 import { MonitoringProvider } from './context/MonitoringContext';
 import AppNavigator from './navigation/AppNavigator';
 
+import { ThemeProvider } from './context/ThemeContext';
+
 export default function App() {
     return (
         <SafeAreaProvider>
             <AuthProvider>
-                <SettingsProvider>
-                    <NotificationProvider>
-                        <MonitoringProvider>
-                            <StatusBar style="dark" />
-                            <AppNavigator />
-                        </MonitoringProvider>
-                    </NotificationProvider>
-                </SettingsProvider>
+                <ThemeProvider>
+                    <SettingsProvider>
+                        <NotificationProvider>
+                            <MonitoringProvider>
+                                <AppNavigator />
+                                <StatusBar style="auto" />
+                            </MonitoringProvider>
+                        </NotificationProvider>
+                    </SettingsProvider>
+                </ThemeProvider>
             </AuthProvider>
         </SafeAreaProvider>
     );

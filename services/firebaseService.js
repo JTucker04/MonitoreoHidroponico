@@ -94,3 +94,82 @@ export const simulateSensorReading = async () => {
     await saveSimulatedData(data);
     return data;
 };
+
+// --- NOTIFICACIONES (Por Usuario) ---
+const getNotificationsRef = (userId) => db.ref(`users/${userId}/notifications`);
+
+/**
+ * Guarda una nueva notificación en el historial del usuario
+ * @param {string} userId
+ * @param {object} notification {id, title, body, timestamp, type, read}
+ */
+export const saveNotification = async (userId, notification) => {
+    if (!userId) return;
+    try {
+        const userNotifsRef = getNotificationsRef(userId);
+        // Usamos el ID de la notificación como clave para evitar duplicados si fuese necesario
+        await userNotifsRef.child(notification.id).set(notification);
+    } catch (error) {
+        console.error("Error saving notification to Firebase:", error);
+    }
+};
+
+/**
+ * Suscribe a las notificaciones de un usuario
+ * @param {string} userId
+ * @param {function} callback (array de notificaciones)
+ */
+export const subscribeToNotifications = (userId, callback, onError) => {
+    if (!userId) return () => {};
+    
+    // Simplificación: Ordenar por clave (que ya incluye timestamp) es más robusto sin índices
+    const ref = getNotificationsRef(userId).limitToLast(50);
+    
+    const handleData = (snapshot) => {
+        const data = snapshot.val();
+        if (!data) {
+            callback([]);
+            return;
+        }
+        
+        // Convertir objeto a array y ordenar descendente (más nuevo primero)
+        // Nota: Firebase devuelve objetos ordenados por clave en snapshot.forEach, 
+        // pero snapshot.val() es un objeto JS sin orden garantizado.
+        // Sin embargo, podemos ordenar en cliente por el ID o timestamp.
+        const parsed = Object.values(data).sort((a, b) => b.timestamp - a.timestamp);
+        callback(parsed);
+    };
+
+    ref.on('value', handleData, onError);
+    return () => ref.off('value', handleData);
+};
+
+/**
+ * Borra todas las notificaciones de un usuario
+ */
+export const clearNotifications = async (userId) => {
+    if (!userId) return;
+    try {
+        await getNotificationsRef(userId).remove();
+    } catch (error) {
+        console.error("Error clearing notifications:", error);
+    }
+};
+
+/**
+ * Marca todas como leídas
+ */
+export const markNotificationsRead = async (userId, notifications) => {
+    if (!userId || !notifications.length) return;
+    
+    const updates = {};
+    notifications.forEach(n => {
+        if (!n.read) {
+            updates[`users/${userId}/notifications/${n.id}/read`] = true;
+        }
+    });
+
+    if (Object.keys(updates).length > 0) {
+        await db.ref().update(updates);
+    }
+};

@@ -7,30 +7,35 @@ import LineChartComponent from '../components/LineChartComponent';
 import { COLORS, SIZES } from '../constants/theme';
 import { useMonitoringData } from '../context/MonitoringContext';
 
+import { useTheme } from '../context/ThemeContext';
+
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Platform, StatusBar } from 'react-native';
+
 const MetricDetailScreen = ({ route }) => {
     const navigation = useNavigation();
+    const { colors, isDarkMode } = useTheme(); // Hook de tema
+    const insets = useSafeAreaInsets();
+    const safeTop = Math.max(insets.top, Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : 0);
+
     const { title, currentValue, unit, color, gradientColors, icon, metricKey } = route.params;
     
-    const [timeRange, setTimeRange] = React.useState('recent'); // 'recent' (10) vs 'full' (50)
+    // ... existing logic ...
+    const [timeRange, setTimeRange] = React.useState('recent');
 
-    // Obtener datos vivos del contexto
     const { chartData } = useMonitoringData();
-    // Seleccionar info específica
     const fullData = (metricKey && chartData && chartData[metricKey]) ? chartData[metricKey] : (route.params.data || { labels: [], data: [] });
 
-    console.log(`[MetricDetail] Key: ${metricKey}, Points: ${fullData?.labels?.length}`);
-
-    // Filtrar datos según rango seleccionado
+    // ... memo and stats logic ...
     const displayedData = React.useMemo(() => {
         if (!fullData || !fullData.labels) return { labels: [], data: [] };
-        const sliceCount = timeRange === 'recent' ? -10 : -50; // Últimos 10 o Todo
+        const sliceCount = timeRange === 'recent' ? -10 : -50; 
         return {
             labels: fullData.labels.slice(sliceCount),
             data: fullData.data.slice(sliceCount)
         };
     }, [fullData, timeRange]);
 
-    // Calcular estadísticas (sobre los datos mostrados)
     const calculateStats = () => {
         if (!displayedData || displayedData.data.length === 0) return { min: 0, max: 0, avg: 0 };
         const values = displayedData.data; 
@@ -42,11 +47,20 @@ const MetricDetailScreen = ({ route }) => {
     };
 
     const stats = calculateStats();
+    
+    // Dynamic Styles based on theme
+    const containerStyle = { backgroundColor: colors.background };
+    const cardStyle = { backgroundColor: colors.cardBg, shadowColor: isDarkMode ? "#000" : "#000" };
+    const textPrimary = { color: colors.textPrimary };
+    const textSecondary = { color: colors.textSecondary };
+    const selectorBg = { backgroundColor: isDarkMode ? '#333' : '#e0e0e0' };
+    const selectorActive = { backgroundColor: isDarkMode ? '#555' : 'white' };
+    const selectorTextActive = { color: isDarkMode ? 'white' : COLORS.primary };
 
     return (
-        <ScrollView style={styles.container}>
-            <LinearGradient colors={gradientColors} style={styles.header}>
-                <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
+        <ScrollView style={[styles.container, containerStyle]}>
+            <LinearGradient colors={gradientColors} style={[styles.header]}>
+                <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.backButton]}>
                     <Ionicons name="arrow-back" size={24} color="white" />
                 </TouchableOpacity>
                 <View style={styles.headerContent}>
@@ -59,48 +73,48 @@ const MetricDetailScreen = ({ route }) => {
             <View style={styles.content}>
                 
                 {/* Selector de Rango */}
-                <View style={styles.rangeSelector}>
+                <View style={[styles.rangeSelector, selectorBg]}>
                     <TouchableOpacity 
-                        style={[styles.rangeBtn, timeRange === 'recent' && styles.rangeBtnActive]}
+                        style={[styles.rangeBtn, timeRange === 'recent' && selectorActive]}
                         onPress={() => setTimeRange('recent')}
                     >
-                        <Text style={[styles.rangeText, timeRange === 'recent' && styles.rangeTextActive]}>Reciente</Text>
+                        <Text style={[styles.rangeText, timeRange === 'recent' && selectorTextActive]}>Reciente</Text>
                     </TouchableOpacity>
                     <TouchableOpacity 
-                        style={[styles.rangeBtn, timeRange === 'full' && styles.rangeBtnActive]}
+                        style={[styles.rangeBtn, timeRange === 'full' && selectorActive]}
                         onPress={() => setTimeRange('full')}
                     >
-                        <Text style={[styles.rangeText, timeRange === 'full' && styles.rangeTextActive]}>Extendido</Text>
+                        <Text style={[styles.rangeText, timeRange === 'full' && selectorTextActive]}>Extendido</Text>
                     </TouchableOpacity>
                 </View>
 
-                <View style={styles.statsContainer}>
+                <View style={[styles.statsContainer, cardStyle]}>
                     <View style={styles.statItem}>
-                        <Text style={styles.statLabel}>Mínimo</Text>
-                        <Text style={styles.statValue}>{stats.min}</Text>
+                        <Text style={[styles.statLabel, textSecondary]}>Mínimo</Text>
+                        <Text style={[styles.statValue, textPrimary]}>{stats.min}</Text>
                     </View>
-                    <View style={[styles.statItem, styles.statBorder]}>
-                        <Text style={styles.statLabel}>Promedio</Text>
-                        <Text style={styles.statValue}>{stats.avg}</Text>
+                    <View style={[styles.statItem, styles.statBorder, { borderColor: isDarkMode ? '#444' : '#eee' }]}>
+                        <Text style={[styles.statLabel, textSecondary]}>Promedio</Text>
+                        <Text style={[styles.statValue, textPrimary]}>{stats.avg}</Text>
                     </View>
                     <View style={styles.statItem}>
-                        <Text style={styles.statLabel}>Máximo</Text>
-                        <Text style={styles.statValue}>{stats.max}</Text>
+                        <Text style={[styles.statLabel, textSecondary]}>Máximo</Text>
+                        <Text style={[styles.statValue, textPrimary]}>{stats.max}</Text>
                     </View>
                 </View>
 
-                <View style={styles.chartWrapper}>
-                    <Text style={styles.sectionTitle}>
+                <View style={[styles.chartWrapper, cardStyle]}>
+                    <Text style={[styles.sectionTitle, textSecondary]}>
                         {timeRange === 'recent' ? 'Últimos Puntos' : 'Historial Completo'}
                     </Text>
                     
-                    {/* DEBUG REMOVED */}
-
                     <LineChartComponent 
                         title="" 
                         data={displayedData} 
                         color={color} 
                         unit={unit} 
+                        textColor={colors.textSecondary} 
+                        backgroundColor={colors.cardBg}
                     />
                 </View>
             </View>

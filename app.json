@@ -22,7 +22,7 @@
         "backgroundColor": "#ffffff"
       },
       "package": "com.monitoreohidroponico.app",
-      "edgeToEdgeEnabled": true
+      "edgeToEdgeEnabled": false
     },
     "web": {
       "favicon": "./assets/favicon.png"

@@ -5,20 +5,26 @@ import { COLORS, SIZES } from '../constants/theme';
 import { useSettings } from '../context/SettingsContext';
 import { useAuth } from '../context/AuthContext';
 import { auth } from '../constants/firebaseConfig';
+import { useTheme } from '../context/ThemeContext';
+
+import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
+import { Platform, StatusBar } from 'react-native';
 
 const SettingsScreen = ({ navigation }) => {
     const { settings, updateSettings } = useSettings();
     const { user, logout } = useAuth();
+    const { colors, isDarkMode, toggleTheme } = useTheme(); 
+    
     const [notificationsEnabled, setNotificationsEnabled] = useState(settings.notificationsEnabled);
     const [tankCapacity, setTankCapacity] = useState(settings.tankCapacity);
 
-    // Sincronizar si cambia el contexto externamente
+    // ... (logic remains same) ...
+
     React.useEffect(() => {
         setNotificationsEnabled(settings.notificationsEnabled);
         setTankCapacity(settings.tankCapacity);
     }, [settings]);
 
-    // Función genérica de autoguardado (Silencioso)
     const performAutoSave = async (updates) => {
         await updateSettings({ 
             notificationsEnabled, 
@@ -33,40 +39,66 @@ const SettingsScreen = ({ navigation }) => {
     };
 
     const handleTankCapacityBlur = () => {
-        // Solo guardar si cambió respecto al contexto original
         if (tankCapacity != settings.tankCapacity) {
             performAutoSave({ tankCapacity });
         }
     };
 
+    // Helper para estilos dinámicos
+    const dynamicRows = { backgroundColor: colors.cardBg };
+    const dynamicText = { color: colors.textPrimary };
+    const dynamicSubText = { color: colors.textSecondary };
+
     return (
-        <View style={{flex: 1}}>
-            <ScrollView style={styles.container}>
-                <View style={styles.header}>
+        <SafeAreaView style={{flex: 1, backgroundColor: colors.background}} edges={['top', 'left', 'right']}>
+            <ScrollView style={{flex: 1, backgroundColor: colors.background}}>
+                <View style={[styles.header, { backgroundColor: colors.cardBg, paddingTop: SIZES.padding }]}>
                     <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-                        <Ionicons name="arrow-back" size={24} color={COLORS.primary} />
+                        <Ionicons name="arrow-back" size={24} color={isDarkMode ? 'white' : COLORS.primary} />
                     </TouchableOpacity>
-                    <Text style={styles.title}>Configuración</Text>
+                    <Text style={[styles.title, dynamicText]}>Configuración</Text>
+                </View>
+
+                {/* --- SECCIÓN PREFERENCIAS VISUALES (NUEVA) --- */}
+                <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>Apariencia</Text>
+                    <View style={[styles.row, dynamicRows]}>
+                        <View style={{flexDirection: 'row', alignItems: 'center'}}>
+                            <View style={[styles.iconBox, {backgroundColor: isDarkMode ? '#333' : '#eee'}]}>
+                                <Ionicons name={isDarkMode ? "moon" : "sunny"} size={20} color={isDarkMode ? "#FFD700" : "orange"} />
+                            </View>
+                            <View>
+                                <Text style={[styles.label, dynamicText]}>Modo Oscuro</Text>
+                                <Text style={[styles.subLabel, dynamicSubText]}>{isDarkMode ? 'Activado' : 'Desactivado'}</Text>
+                            </View>
+                        </View>
+                        <Switch 
+                            value={isDarkMode}
+                            onValueChange={toggleTheme}
+                            trackColor={{ false: "#767577", true: COLORS.primary }}
+                        />
+                    </View>
                 </View>
 
                 {/* ... existing sections ... */}
                 <View style={styles.section}>
                     <Text style={styles.sectionTitle}>Sistema Hidropónico</Text>
                     
-                    <View style={styles.row}>
+                    <View style={[styles.row, dynamicRows]}>
                         <View>
-                            <Text style={styles.label}>Capacidad del Tanque</Text>
-                            <Text style={styles.subLabel}>Para calcular % de llenado</Text>
+                            <Text style={[styles.label, dynamicText]}>Capacidad del Tanque</Text>
+                            <Text style={[styles.subLabel, dynamicSubText]}>Para calcular % de llenado</Text>
                         </View>
-                        <View style={styles.inputContainer}>
+                        <View style={[styles.inputContainer, { borderBottomColor: colors.borderColor }]}>
                             <TextInput 
-                                style={styles.input} 
+                                style={[styles.input, { color: colors.primary }]} 
                                 value={tankCapacity}
                                 onChangeText={setTankCapacity}
-                                onEndEditing={handleTankCapacityBlur} // Autoguardar al finalizar
+                                onEndEditing={handleTankCapacityBlur} 
                                 keyboardType="numeric"
+                                placeholderTextColor={colors.textSecondary}
                             />
-                            <Text style={styles.unit}>L</Text>
+                            <Text style={[styles.unit, dynamicSubText]}>L</Text>
                         </View>
                     </View>
                 </View>
@@ -74,28 +106,28 @@ const SettingsScreen = ({ navigation }) => {
                 <View style={styles.section}>
                     <Text style={styles.sectionTitle}>Cuenta</Text>
                     
-                    <View style={styles.row}>
+                    <View style={[styles.row, dynamicRows]}>
                         <View style={{flexDirection: 'row', alignItems: 'center'}}>
-                            <View style={[styles.iconBox, {backgroundColor: '#e8f5e9'}]}>
-                                <Ionicons name="person" size={20} color={COLORS.primary} />
+                            <View style={[styles.iconBox, {backgroundColor: isDarkMode ? '#333' : '#e8f5e9', borderWidth: isDarkMode ? 1 : 0, borderColor: 'white' }]}>
+                                <Ionicons name="person" size={20} color={isDarkMode ? 'white' : COLORS.primary} />
                             </View>
                             <View>
-                                <Text style={styles.label}>{user?.email || 'Usuario'}</Text>
-                                <Text style={styles.subLabel}>Sesión iniciada</Text>
+                                <Text style={[styles.label, dynamicText]}>{user?.email || 'Usuario'}</Text>
+                                <Text style={[styles.subLabel, dynamicSubText]}>Sesión iniciada</Text>
                             </View>
                         </View>
                     </View>
 
                     <TouchableOpacity 
-                        style={styles.navRow} 
+                        style={[styles.navRow, dynamicRows, isDarkMode && { borderWidth: 1, borderColor: '#333' }]} 
                         onPress={() => navigation.navigate('ChangePassword')}
                     >
-                        <Text style={[styles.label, {color: COLORS.primary}]}>Cambiar Contraseña</Text>
-                        <Ionicons name="key-outline" size={20} color={COLORS.primary} />
+                        <Text style={[styles.label, {color: colors.primary}]}>Cambiar Contraseña</Text>
+                        <Ionicons name="key-outline" size={20} color={colors.primary} />
                     </TouchableOpacity>
 
                     <TouchableOpacity 
-                        style={[styles.navRow, { marginTop: 5, borderLeftWidth: 3, borderLeftColor: COLORS.danger }]} 
+                        style={[styles.navRow, dynamicRows, { marginTop: 5, borderLeftWidth: 3, borderLeftColor: COLORS.danger }, isDarkMode && { borderWidth: 1, borderColor: '#333', borderLeftWidth: 3 }]} 
                         onPress={() => {
                             Alert.alert("Cerrar Sesión", "¿Estás seguro?", [
                                 { text: "Cancelar", style: "cancel" },
@@ -109,41 +141,40 @@ const SettingsScreen = ({ navigation }) => {
                 </View>
 
                 <View style={styles.section}>
-                    <Text style={styles.sectionTitle}>Preferencias</Text>
+                    <Text style={styles.sectionTitle}>Notificaciones</Text>
                     
-                    <View style={styles.row}>
+                    <View style={[styles.row, dynamicRows]}>
                         <View>
-                            <Text style={styles.label}>Notificaciones Push</Text>
-                            <Text style={styles.subLabel}>Recibir alertas en el móvil</Text>
+                            <Text style={[styles.label, dynamicText]}>Notificaciones Push</Text>
+                            <Text style={[styles.subLabel, dynamicSubText]}>Recibir alertas en el móvil</Text>
                         </View>
                         <Switch 
                             value={notificationsEnabled}
-                            onValueChange={toggleNotifications} // Autoguardar al cambiar
+                            onValueChange={toggleNotifications}
                             trackColor={{ false: "#767577", true: COLORS.success }}
                         />
                     </View>
 
-                    {/* Botón para Configuración Avanzada de Alertas */}
                     <TouchableOpacity 
-                        style={styles.navRow} 
+                        style={[styles.navRow, dynamicRows, isDarkMode && { borderWidth: 1, borderColor: '#333' }]} 
                         onPress={() => navigation.navigate('AlertSettings')}
                     >
                         <View style={{flexDirection: 'row', alignItems: 'center'}}>
-                            <View style={[styles.iconBox, {backgroundColor: '#e3f2fd'}]}>
-                                <Ionicons name="options" size={20} color={COLORS.primary} />
+                            <View style={[styles.iconBox, {backgroundColor: isDarkMode ? '#333' : '#e3f2fd', borderWidth: isDarkMode ? 1 : 0, borderColor: 'white' }]}>
+                                <Ionicons name="options" size={20} color={isDarkMode ? 'white' : COLORS.primary} />
                             </View>
                             <View>
-                                <Text style={styles.label}>Personalizar Alertas</Text>
-                                <Text style={styles.subLabel}>Definir umbrales de pH, CE, Temp...</Text>
+                                <Text style={[styles.label, dynamicText]}>Personalizar Alertas</Text>
+                                <Text style={[styles.subLabel, dynamicSubText]}>Definir umbrales...</Text>
                             </View>
                         </View>
                         <Ionicons name="chevron-forward" size={20} color="#ccc" />
                     </TouchableOpacity>
 
                     {notificationsEnabled && (
-                        <View style={styles.noteContainer}>
-                            <Text style={styles.noteText}>
-                                El sistema alertará automáticamente basado en los parámetros definidos en "Personalizar Alertas".
+                        <View style={[styles.noteContainer, { backgroundColor: isDarkMode ? '#222' : '#f0f0f0' }]}>
+                            <Text style={[styles.noteText, { color: isDarkMode ? '#aaa' : '#666' }]}>
+                                El sistema alertará automáticamente basado en los parámetros definidos.
                             </Text>
                         </View>
                     )}
@@ -151,7 +182,7 @@ const SettingsScreen = ({ navigation }) => {
 
                 <View style={{height: 50}} />
             </ScrollView>
-        </View>
+        </SafeAreaView>
     );
 };
 

@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, StyleSheet, TouchableOpacity, Alert, ScrollView, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, TextInput, StyleSheet, TouchableOpacity, Alert, ScrollView, ActivityIndicator, KeyboardAvoidingView, Platform, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { auth } from '../constants/firebaseConfig'; // Importamos el objeto auth compat
 import DelayedMaskPasswordInput from '../components/DelayedMaskPasswordInput';
+import { useTheme } from '../context/ThemeContext';
 
 // Función para traducir códigos de error de Firebase a mensajes amigables
 const handleFirebaseError = (error) => {
@@ -26,7 +27,12 @@ const handleFirebaseError = (error) => {
     }
 };
 
+import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
+
 const AuthScreen = () => {
+    const { colors, isDarkMode } = useTheme(); // Theme Hook
+    
+    // ... state ...
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
@@ -36,7 +42,16 @@ const AuthScreen = () => {
     const [errorMessage, setErrorMessage] = useState('');
     const [loading, setLoading] = useState(false);
 
+    // Dynamic Styles
+    const dynamicInputStyle = {
+        backgroundColor: isDarkMode ? '#2A2A2A' : '#ffffff',
+        color: colors.textPrimary,
+        borderColor: colors.borderColor
+    };
+    const placeholderColor = isDarkMode ? '#888' : '#888';
+
     const handleAuth = async () => {
+        // ... (Keep existing logic unchanged)
         setErrorMessage(''); // Limpiar errores anteriores
         setLoading(true);
 
@@ -48,26 +63,20 @@ const AuthScreen = () => {
 
         try {
             if (isLogin) {
-                // Lógica de Inicio de Sesión (COMPAT SDK)
                 console.log("AuthScreen: Attempting login with", email);
                 if (!auth) throw new Error("Auth object is undefined");
                 
                 await auth.signInWithEmailAndPassword(email, password);
-                // Si es exitoso, App.js detecta el cambio de estado.
                 
             } else {
-                // Lógica de Registro (COMPAT SDK)
                 const userCredential = await auth.createUserWithEmailAndPassword(email, password);
                 
-                // Enviar correo de verificación
-                auth.languageCode = 'es'; // Forzar español nuevamente justo antes de enviar
+                auth.languageCode = 'es'; 
                 await userCredential.user.sendEmailVerification();
                 
-                // Éxito: notifica y el App.js navega automáticamente.
                 Alert.alert("Verificación enviada", "Por favor revisa tu correo para activar tu cuenta.");
             }
         } catch (error) {
-            // --- CAPTURA Y MUESTRA EL ERROR DENTRO DEL FORMULARIO ---
             const friendlyMessage = handleFirebaseError(error);
             setErrorMessage(friendlyMessage);
             
@@ -77,6 +86,7 @@ const AuthScreen = () => {
     };
 
     const handlePasswordReset = async () => {
+        // ... (Keep existing logic unchanged)
         setErrorMessage('');
         setLoading(true);
 
@@ -87,7 +97,7 @@ const AuthScreen = () => {
         }
 
         try {
-            auth.languageCode = 'es'; // Forzar español
+            auth.languageCode = 'es'; 
             await auth.sendPasswordResetEmail(email);
             Alert.alert("Correo enviado", "Revisa tu bandeja de entrada para restablecer tu contraseña.");
             setIsResetPassword(false);
@@ -101,26 +111,27 @@ const AuthScreen = () => {
     };
 
     return (
-        <KeyboardAvoidingView 
-            style={{ flex: 1 }} 
-            behavior={Platform.OS === "ios" ? "height" : "height"}
-            keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
-        >
-            <ScrollView contentContainerStyle={styles.authContainer} keyboardShouldPersistTaps="handled">
+        <SafeAreaView style={{flex: 1, backgroundColor: colors.background}} edges={['top', 'left', 'right']}>
+            <KeyboardAvoidingView 
+                style={{ flex: 1 }} 
+                behavior={Platform.OS === "ios" ? "height" : "height"}
+                keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+            >
+                <ScrollView contentContainerStyle={[styles.authContainer, { backgroundColor: colors.background }]} keyboardShouldPersistTaps="handled">
                 <View style={styles.header}>
-                    <Text style={styles.headerTitle}>Ceibos Renacer 🌱</Text>
-                    <Text style={styles.headerSubtitle}>Monitoreo Hidropónico</Text>
+                    <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Ceibos Renacer 🌱</Text>
+                    <Text style={[styles.headerSubtitle, { color: colors.textSecondary }]}>Monitoreo Hidropónico</Text>
                 </View>
 
-                <View style={styles.formCard}>
-                    <Text style={styles.cardTitle}>
+                <View style={[styles.formCard, { backgroundColor: colors.cardBg, shadowColor: isDarkMode ? "#000" : "#000" }]}>
+                    <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>
                         {isResetPassword ? 'Recuperar Contraseña' : (isLogin ? 'Iniciar Sesión' : 'Crear Cuenta')}
                     </Text>
                     
                     <TextInput
-                        style={styles.input}
+                        style={[styles.input, dynamicInputStyle]}
                         placeholder="Correo electrónico"
-                        placeholderTextColor="#888"
+                        placeholderTextColor={placeholderColor}
                         value={email}
                         onChangeText={setEmail}
                         keyboardType="email-address"
@@ -134,13 +145,12 @@ const AuthScreen = () => {
                                     value={password}
                                     onChangeText={setPassword}
                                     placeholder="Contraseña"
-                                    // Passing standard styles to match AuthScreen look
+                                    // Passing styles merging base styles with dynamic overrides
                                     styles={{
-                                        inputContainer: styles.passwordContainer, 
-                                        input: styles.passwordInput,
-                                        // Override styles where needed
+                                        inputContainer: { ...styles.passwordContainer, ...dynamicInputStyle }, 
+                                        input: { ...styles.passwordInput, color: colors.textPrimary },
                                     }}
-                                    noLabel // If component supports it, otherwise label prop undefined
+                                    noLabel 
                                 />
                             </View>
                         </View>
@@ -154,7 +164,7 @@ const AuthScreen = () => {
                     <TouchableOpacity 
                         style={styles.button} 
                         onPress={isResetPassword ? handlePasswordReset : handleAuth}
-                        disabled={loading} // Deshabilita el botón mientras carga
+                        disabled={loading} 
                     >
                         {loading ? (
                             <ActivityIndicator color="white" />
@@ -172,33 +182,34 @@ const AuthScreen = () => {
                             onPress={() => { setIsResetPassword(true); setErrorMessage(''); }}
                             style={styles.forgotPasswordLink}
                         >
-                            <Text style={styles.forgotPasswordText}>¿Olvidaste tu contraseña?</Text>
+                            <Text style={[styles.forgotPasswordText, { color: colors.textSecondary }]}>¿Olvidaste tu contraseña?</Text>
                         </TouchableOpacity>
                     )}
 
                     <TouchableOpacity 
-                        onPress={() => { 
-                            if (isResetPassword) {
-                                setIsResetPassword(false);
-                            } else {
-                                setIsLogin(!isLogin);
-                                setEmail('');
-                                setPassword('');
-                            }
-                            setErrorMessage(''); 
-                        }} 
-                        style={styles.switchLink}
-                        disabled={loading}
-                    >
-                        <Text style={styles.switchLinkText}>
-                            {isResetPassword 
-                                ? "Volver al inicio de sesión" 
-                                : (isLogin ? "¿No tienes cuenta? Regístrate" : "¿Ya tienes cuenta? Inicia Sesión")}
-                        </Text>
-                    </TouchableOpacity>
-                </View>
-            </ScrollView>
-        </KeyboardAvoidingView>
+                            onPress={() => { 
+                                if (isResetPassword) {
+                                    setIsResetPassword(false);
+                                } else {
+                                    setIsLogin(!isLogin);
+                                    setEmail('');
+                                    setPassword('');
+                                }
+                                setErrorMessage(''); 
+                            }} 
+                            style={styles.switchLink}
+                            disabled={loading}
+                        >
+                            <Text style={styles.switchLinkText}>
+                                {isResetPassword 
+                                    ? "Volver al inicio de sesión" 
+                                    : (isLogin ? "¿No tienes cuenta? Regístrate" : "¿Ya tienes cuenta? Inicia Sesión")}
+                            </Text>
+                        </TouchableOpacity>
+                    </View>
+                </ScrollView>
+            </KeyboardAvoidingView>
+        </SafeAreaView>
     );
 };
 

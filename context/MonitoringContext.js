@@ -2,6 +2,10 @@ import React, { createContext, useContext, useState, useEffect, useRef } from 'r
 import { subscribeToCurrentData, subscribeToHistoryData, generateSimulatedData, saveSimulatedData } from '../services/firebaseService';
 import { useNotifications } from './NotificationContext';
 import { useSettings } from './SettingsContext';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const CHART_CACHE_KEY = 'CHART_DATA_CACHE';
+const CURRENT_DATA_CACHE_KEY = 'CURRENT_DATA_CACHE';
 
 const MonitoringContext = createContext();
 
@@ -136,23 +140,60 @@ export const MonitoringProvider = ({ children }) => {
         } catch (error) {
             console.error(error);
         }
-    };
+    };    // ... (rest of the code)
+
+    // ESTADO DE INICIALIZACIÓN: Esperar a cargar caché antes de renderizar app
+    const [appIsReady, setAppIsReady] = useState(false);
 
     useEffect(() => {
         let isMounted = true;
-        setLoading(true);
+
+        const init = async () => {
+            console.log("[MonitoringContext] Starting initialization...");
+            setLoading(true); // Mostrar loading mientras cargamos caché
+
+            try {
+                // 1. Cargar Caché
+                const [cachedCurrent, cachedChart] = await Promise.all([
+                    AsyncStorage.getItem(CURRENT_DATA_CACHE_KEY),
+                    AsyncStorage.getItem(CHART_CACHE_KEY)
+                ]);
+
+                if (isMounted) {
+                    if (cachedCurrent) {
+                        console.log("[MonitoringContext] CACHE HIT: Current Data");
+                        setCurrentData(JSON.parse(cachedCurrent));
+                    } else {
+                        console.log("[MonitoringContext] CACHE MISS: Current Data");
+                    }
+
+                    if (cachedChart) {
+                        console.log("[MonitoringContext] CACHE HIT: Chart Data");
+                        setChartData(JSON.parse(cachedChart));
+                    }
+                }
+            } catch (e) {
+                console.warn("[MonitoringContext] Cache Load Error:", e);
+            } finally {
+                if (isMounted) {
+                    setAppIsReady(true);
+                    setLoading(false); // Ya tenemos datos (o 0s si no había caché), podemos mostrar UI
+                }
+            }
+        };
 
         const handleCurrent = (data) => {
-            if (isMounted) {
+            if (isMounted && data) {
                 setCurrentData(data);
-                setLoading(false);
+                // Si llega data real, actualizamos caché inmediatamente
+                AsyncStorage.setItem(CURRENT_DATA_CACHE_KEY, JSON.stringify(data)).catch(e => console.error(e));
                 setConnectionStatus("En línea 🟢");
                 checkAlerts(data);
             }
         };
 
         const handleHistory = (data) => {
-            if (isMounted) processHistoryData(data);
+            if (isMounted && data) processHistoryData(data);
         };
 
         const handleError = (error) => {
@@ -160,30 +201,38 @@ export const MonitoringProvider = ({ children }) => {
             if (isMounted) setConnectionStatus("Error de conexión 🔴");
         };
 
+        // Iniciar
+        init();
+
+        // Suscribirse a Firebase (En paralelo)
         const unsubscribeCurrent = subscribeToCurrentData(handleCurrent, handleError);
         const unsubscribeHistory = subscribeToHistoryData(handleHistory, handleError);
 
-        // Fallback: Si no hay datos en 5s, quitar pantalla de carga
-        const timeout = setTimeout(() => {
-            if (isMounted) {
-                setLoading(false);
-                setConnectionStatus("Esperando datos..."); 
-            }
-        }, 5000);
-
         return () => {
-            isMounted = false;
-            unsubscribeCurrent();
-            unsubscribeHistory();
-            clearTimeout(timeout);
+             isMounted = false;
+             unsubscribeCurrent();
+             unsubscribeHistory();
         };
     }, []);
+
+    // Persistencia separada para ChartData (ya que cambia menos frecuente/mas complejo)
+    useEffect(() => {
+        if (chartData.water.labels.length > 0) {
+             AsyncStorage.setItem(CHART_CACHE_KEY, JSON.stringify(chartData)).catch(e => console.warn(e));
+        }
+    }, [chartData]);
+
+    // Renderizar null hasta que la caché inicial se haya intentado leer
+    // Esto evita que la UI "parpadee" con 0s y luego muestre los datos.
+    if (!appIsReady) {
+        return null; // O un <SplashScreen />
+    }
 
     return (
         <MonitoringContext.Provider value={{
             currentData,
             chartData,
-            loading,
+            loading, // Loading ahora indica "esperando datos nuevos de la red" si se quiere, o se puede quitar
             connectionStatus,
             triggerSimulation
         }}>

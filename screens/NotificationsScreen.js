@@ -1,13 +1,18 @@
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, Platform, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNotifications } from '../context/NotificationContext';
 import { COLORS, SIZES } from '../constants/theme';
 import { useNavigation } from '@react-navigation/native';
 
+import { useTheme } from '../context/ThemeContext';
+
+import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
+
 const NotificationsScreen = () => {
     const { notifications, markAllAsRead, clearAll } = useNotifications();
     const navigation = useNavigation();
+    const { colors, isDarkMode } = useTheme(); // Hook de tema
 
     // Marcar como leídas al entrar
     useEffect(() => {
@@ -18,33 +23,44 @@ const NotificationsScreen = () => {
         const date = new Date(item.timestamp);
         const timeStr = `${date.getHours()}:${date.getMinutes() < 10 ? '0' : ''}${date.getMinutes()}`;
         
-        let iconName = 'notifications';
         let iconColor = COLORS.primary;
 
-        if (item.title.includes('Agua')) { iconName = 'water'; iconColor = COLORS.info; }
-        if (item.title.includes('pH')) { iconName = 'flask'; iconColor = COLORS.warning; }
+        if (item.title.includes('Agua')) { iconColor = COLORS.info; }
+        if (item.title.includes('pH')) { iconColor = COLORS.warning; }
+
+        // Color de tarjeta (leída/no leída) adaptado al tema
+        const cardBg = colors.cardBg;
+        const unreadBg = isDarkMode ? '#252525' : '#f9fbfd'; // Un poco más claro en dark si no leída
 
         return (
-            <View style={[styles.card, !item.read && styles.unreadCard]}>
+            <View style={[
+                styles.card, 
+                { backgroundColor: item.read ? cardBg : unreadBg },
+                !item.read && { borderLeftColor: iconColor, borderLeftWidth: 4 }
+            ]}>
                 <View style={[styles.iconContainer, { backgroundColor: iconColor }]}>
-                    <Ionicons name={iconName} size={24} color="white" />
+                    <Ionicons name="notifications-outline" size={24} color="white" />
                 </View>
                 <View style={styles.textContainer}>
-                    <Text style={styles.cardTitle}>{item.title}</Text>
-                    <Text style={styles.cardBody}>{item.body}</Text>
+                    <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>{item.title}</Text>
+                    <Text style={[styles.cardBody, { color: colors.textSecondary }]}>{item.body}</Text>
                     <Text style={styles.timestamp}>{timeStr}</Text>
                 </View>
             </View>
         );
     };
 
+    const containerStyle = { backgroundColor: colors.background };
+    const headerStyle = { backgroundColor: colors.cardBg, borderBottomColor: colors.borderColor, paddingTop: SIZES.padding * 2 };
+    const titleColor = { color: colors.textPrimary };
+
     return (
-        <View style={styles.container}>
-            <View style={styles.header}>
+        <SafeAreaView style={[styles.container, containerStyle]} edges={['top', 'left', 'right']}>
+            <View style={[styles.header, headerStyle]}>
                 <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-                    <Ionicons name="arrow-back" size={24} color={COLORS.primary} />
+                    <Ionicons name="arrow-back" size={24} color={isDarkMode ? 'white' : COLORS.primary} />
                 </TouchableOpacity>
-                <Text style={styles.title}>Notificaciones</Text>
+                <Text style={[styles.title, titleColor]}>Notificaciones</Text>
                 <TouchableOpacity onPress={clearAll}>
                     <Text style={styles.clearText}>Borrar</Text>
                 </TouchableOpacity>
@@ -52,8 +68,8 @@ const NotificationsScreen = () => {
 
             {notifications.length === 0 ? (
                 <View style={styles.emptyContainer}>
-                    <Ionicons name="notifications-off-outline" size={64} color="#ccc" />
-                    <Text style={styles.emptyText}>Sin notificaciones recientes</Text>
+                    <Ionicons name="notifications-off-outline" size={64} color={colors.textSecondary} />
+                    <Text style={[styles.emptyText, { color: colors.textSecondary }]}>Sin notificaciones recientes</Text>
                 </View>
             ) : (
                 <FlatList
@@ -63,7 +79,7 @@ const NotificationsScreen = () => {
                     contentContainerStyle={styles.listContent}
                 />
             )}
-        </View>
+        </SafeAreaView>
     );
 };
 

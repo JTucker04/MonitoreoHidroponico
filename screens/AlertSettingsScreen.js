@@ -1,27 +1,45 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Switch, TouchableOpacity, ScrollView, TextInput, Alert, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, StyleSheet, Switch, TouchableOpacity, ScrollView, TextInput, Alert, KeyboardAvoidingView, Platform, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SIZES } from '../constants/theme';
 import { useSettings } from '../context/SettingsContext';
 
-const ConfigRow = ({ label, value, onChange, unit, disabled }) => (
-    <View style={[styles.row, disabled && styles.disabledRow]}>
-        <Text style={[styles.label, disabled && {color: '#999'}]}>{label}</Text>
-        <View style={styles.inputContainer}>
-            <TextInput 
-                style={[styles.input, disabled && {color: '#999'}]} 
-                value={String(value)}
-                onChangeText={onChange}
-                keyboardType="numeric"
-                editable={!disabled}
-            />
-            <Text style={[styles.unit, disabled && {color: '#999'}]}>{unit}</Text>
+import { useTheme } from '../context/ThemeContext';
+
+const ConfigRow = ({ label, value, onChange, unit, disabled, colors, isDarkMode }) => {
+    const rowBg = disabled 
+        ? (isDarkMode ? '#222' : '#f5f5f5') 
+        : colors.cardBg;
+    const textColor = disabled ? '#888' : colors.textPrimary;
+    const unitColor = disabled ? '#888' : colors.textSecondary;
+
+    return (
+        <View style={[styles.row, { backgroundColor: rowBg }]}>
+            <Text style={[styles.label, { color: textColor }]}>{label}</Text>
+            <View style={[styles.inputContainer, { borderBottomColor: colors.borderColor }]}>
+                <TextInput 
+                    style={[styles.input, { color: textColor }]} 
+                    value={String(value)}
+                    onChangeText={onChange}
+                    keyboardType="numeric"
+                    editable={!disabled}
+                    placeholderTextColor="#888"
+                />
+                <Text style={[styles.unit, { color: unitColor }]}>{unit}</Text>
+            </View>
         </View>
-    </View>
-);
+    );
+};
+
+import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
+
+// ... ConfigRow component ...
 
 const AlertSettingsScreen = ({ navigation }) => {
     const { settings, updateSettings, resetSettings } = useSettings();
+    const { colors, isDarkMode } = useTheme(); // Hook de tema
+    
+    // ... logic ...
     const [localSettings, setLocalSettings] = useState(settings);
     const [customMode, setCustomMode] = useState(settings.customAlerts);
     const [showSuccess, setShowSuccess] = useState(false);
@@ -39,53 +57,55 @@ const AlertSettingsScreen = ({ navigation }) => {
         
         await updateSettings({ ...localSettings, customAlerts: customMode });
         
-        // Mostrar banner de éxito
         setShowSuccess(true);
         setTimeout(() => {
             setShowSuccess(false);
             navigation.goBack();
-        }, 1500); // 1.5s then go back
+        }, 1500); 
     };
 
     const handleReset = () => {
-        Alert.alert(
-            "Restaurar",
-            "¿Volver a los valores predeterminados?",
-            [
-                { text: "Cancelar", style: "cancel" },
-                { text: "Sí, restaurar", onPress: async () => {
-                    await resetSettings();
-                    setCustomMode(false);
-                }}
-            ]
-        );
+        Alert.alert("Restaurar", "¿Volver a los valores predeterminados?", [
+            { text: "Cancelar", style: "cancel" },
+            { text: "Sí, restaurar", onPress: async () => {
+                await resetSettings();
+                setCustomMode(false);
+            }}
+        ]);
     };
 
     const updateVal = (key, val) => {
         setLocalSettings(prev => ({ ...prev, [key]: val }));
     };
 
+    // Estilos dinámicos
+    const containerStyle = { backgroundColor: colors.background };
+    const headerStyle = { backgroundColor: colors.cardBg, paddingTop: SIZES.padding * 2 };
+    const textPrimary = { color: colors.textPrimary };
+    const textSecondary = { color: colors.textSecondary };
+    const cardStyle = { backgroundColor: colors.cardBg };
+
     return (
-        <KeyboardAvoidingView 
-            style={{ flex: 1 }} 
-            behavior={Platform.OS === "ios" ? "padding" : "height"}
-            keyboardVerticalOffset={Platform.OS === "ios" ? 64 : 0}
-        >
-            <View style={{flex: 1}}>
-                <ScrollView style={styles.container}>
-                    <View style={styles.header}>
+        <SafeAreaView style={{flex: 1, backgroundColor: colors.background}} edges={['top', 'left', 'right']}>
+            <KeyboardAvoidingView 
+                style={{ flex: 1 }} 
+                behavior={Platform.OS === "ios" ? "padding" : "height"}
+                keyboardVerticalOffset={Platform.OS === "ios" ? 64 : 0}
+            >
+                <View style={{flex: 1}}>
+                    <ScrollView style={[styles.container, containerStyle]}>
+                        <View style={[styles.header, headerStyle]}>
                         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-                            <Ionicons name="arrow-back" size={24} color={COLORS.primary} />
+                            <Ionicons name="arrow-back" size={24} color={isDarkMode ? 'white' : COLORS.primary} />
                         </TouchableOpacity>
-                        <Text style={styles.title}>Parametrización</Text>
+                        <Text style={[styles.title, textPrimary]}>Parametrización</Text>
                     </View>
 
-                    {/* ... (Existing Code: MasterSection, Sections...) */}
-                    <View style={styles.masterSection}>
+                    <View style={[styles.masterSection, cardStyle]}>
                         <View style={styles.masterRow}>
                             <View>
-                                <Text style={styles.masterLabel}>Modo Avanzado</Text>
-                                <Text style={styles.masterSub}>Definir umbrales personalizados</Text>
+                                <Text style={[styles.masterLabel, textPrimary]}>Modo Avanzado</Text>
+                                <Text style={[styles.masterSub, textSecondary]}>Definir umbrales personalizados</Text>
                             </View>
                             <Switch 
                                 value={customMode}
@@ -94,9 +114,9 @@ const AlertSettingsScreen = ({ navigation }) => {
                             />
                         </View>
                         {!customMode && (
-                            <View style={styles.infoBox}>
-                                <Ionicons name="lock-closed-outline" size={20} color={COLORS.textSecondary} />
-                                <Text style={styles.infoText}>
+                            <View style={[styles.infoBox, { backgroundColor: isDarkMode ? '#333' : '#f0f0f0' }]}>
+                                <Ionicons name="lock-closed-outline" size={20} color={colors.textSecondary} />
+                                <Text style={[styles.infoText, { color: colors.textSecondary }]}>
                                     Los valores están bloqueados en el estándar recomendado. Activa el modo avanzado para editar.
                                 </Text>
                             </View>
@@ -104,25 +124,25 @@ const AlertSettingsScreen = ({ navigation }) => {
                     </View>
     
                     <View style={styles.section}>
-                        <Text style={styles.sectionHeader}>🧪 pH del Agua</Text>
-                        <ConfigRow label="Mínimo" value={localSettings.phMin} onChange={v => updateVal('phMin', v)} unit="pH" disabled={!customMode} />
-                        <ConfigRow label="Máximo" value={localSettings.phMax} onChange={v => updateVal('phMax', v)} unit="pH" disabled={!customMode} />
+                        <Text style={[styles.sectionHeader, textSecondary]}>🧪 pH del Agua</Text>
+                        <ConfigRow label="Mínimo" value={localSettings.phMin} onChange={v => updateVal('phMin', v)} unit="pH" disabled={!customMode} colors={colors} isDarkMode={isDarkMode} />
+                        <ConfigRow label="Máximo" value={localSettings.phMax} onChange={v => updateVal('phMax', v)} unit="pH" disabled={!customMode} colors={colors} isDarkMode={isDarkMode} />
                     </View>
     
                     <View style={styles.section}>
-                        <Text style={styles.sectionHeader}>⚡ Conductividad</Text>
-                        <ConfigRow label="Mínimo" value={localSettings.ceMin} onChange={v => updateVal('ceMin', v)} unit="mS" disabled={!customMode} />
-                        <ConfigRow label="Máximo" value={localSettings.ceMax} onChange={v => updateVal('ceMax', v)} unit="mS" disabled={!customMode} />
+                        <Text style={[styles.sectionHeader, textSecondary]}>⚡ Conductividad</Text>
+                        <ConfigRow label="Mínimo" value={localSettings.ceMin} onChange={v => updateVal('ceMin', v)} unit="mS" disabled={!customMode} colors={colors} isDarkMode={isDarkMode} />
+                        <ConfigRow label="Máximo" value={localSettings.ceMax} onChange={v => updateVal('ceMax', v)} unit="mS" disabled={!customMode} colors={colors} isDarkMode={isDarkMode} />
                     </View>
     
                      <View style={styles.section}>
-                        <Text style={styles.sectionHeader}>🌡️ Temperatura (Max)</Text>
-                        <ConfigRow label="Alerta >" value={localSettings.tempMax} onChange={v => updateVal('tempMax', v)} unit="°C" disabled={!customMode} />
+                        <Text style={[styles.sectionHeader, textSecondary]}>🌡️ Temperatura (Max)</Text>
+                        <ConfigRow label="Alerta >" value={localSettings.tempMax} onChange={v => updateVal('tempMax', v)} unit="°C" disabled={!customMode} colors={colors} isDarkMode={isDarkMode} />
                     </View>
     
                     <View style={styles.section}>
-                        <Text style={styles.sectionHeader}>💧 Nivel de Agua (Min)</Text>
-                         <ConfigRow label="Alerta <" value={localSettings.waterMin} onChange={v => updateVal('waterMin', v)} unit="%" disabled={!customMode} />
+                        <Text style={[styles.sectionHeader, textSecondary]}>💧 Nivel de Agua (Min)</Text>
+                         <ConfigRow label="Alerta <" value={localSettings.waterMin} onChange={v => updateVal('waterMin', v)} unit="%" disabled={!customMode} colors={colors} isDarkMode={isDarkMode} />
                     </View>
     
                     <View style={{ marginBottom: 40 }}>
@@ -146,6 +166,7 @@ const AlertSettingsScreen = ({ navigation }) => {
                 )}
             </View>
         </KeyboardAvoidingView>
+    </SafeAreaView>
     );
 };
 

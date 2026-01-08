@@ -7,14 +7,18 @@ import 'firebase/compat/auth';
 import { useAuth } from '../context/AuthContext';
 import DelayedMaskPasswordInput from '../components/DelayedMaskPasswordInput';
 
+import { useTheme } from '../context/ThemeContext';
+
 const ChangePasswordScreen = ({ navigation }) => {
     const { user } = useAuth();
+    const { colors, isDarkMode } = useTheme(); // Theme Hook
     
+    // ... existing state ...
     const [currentPassword, setCurrentPassword] = useState('');
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     
-    // Visibility toggles
+    // ... visibility toggles ...
     const [showCurrent, setShowCurrent] = useState(false);
     const [showNew, setShowNew] = useState(false);
     const [showConfirm, setShowConfirm] = useState(false);
@@ -27,6 +31,7 @@ const ChangePasswordScreen = ({ navigation }) => {
     };
 
     const handleChangePassword = async () => {
+        // ... (Keep existing logic unchanged)
         if (!currentPassword || !newPassword || !confirmPassword) {
             Alert.alert("Error", "Por favor completa todos los campos.");
             return;
@@ -45,10 +50,7 @@ const ChangePasswordScreen = ({ navigation }) => {
         setLoading(true);
 
         try {
-            // 1. Re-autenticar (Seguridad requerida por Firebase para ops sensibles)
             await reauthenticate(currentPassword);
-
-            // 2. Actualizar contraseña
             await user.updatePassword(newPassword);
 
             Alert.alert("¡Éxito!", "Tu contraseña ha sido actualizada correctamente.", [
@@ -81,24 +83,31 @@ const ChangePasswordScreen = ({ navigation }) => {
         }
     };
 
+    // Dynamic Styles
+    const containerStyle = { backgroundColor: colors.background };
+    const headerStyle = { backgroundColor: colors.cardBg, borderBottomColor: colors.borderColor };
+    const titleColor = { color: colors.textPrimary };
+    const infoBoxStyle = { backgroundColor: isDarkMode ? '#1e3a1f' : '#e8f5e9' }; // Oscuro con tinte verde
+    const infoTextStyle = { color: isDarkMode ? '#81c784' : '#2e7d32' };
+
     return (
         <KeyboardAvoidingView
             style={{ flex: 1 }}
             behavior={Platform.OS === "ios" ? "padding" : "height"}
             keyboardVerticalOffset={Platform.OS === "ios" ? 64 : 0}
         >
-            <ScrollView style={styles.container}>
-                <View style={styles.header}>
+            <ScrollView style={[styles.container, containerStyle]}>
+                <View style={[styles.header, headerStyle]}>
                     <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-                        <Ionicons name="arrow-back" size={24} color={COLORS.primary} />
+                        <Ionicons name="arrow-back" size={24} color={isDarkMode ? 'white' : COLORS.primary} />
                     </TouchableOpacity>
-                    <Text style={styles.title}>Cambiar Contraseña</Text>
+                    <Text style={[styles.title, titleColor]}>Cambiar Contraseña</Text>
                 </View>
 
                 <View style={styles.content}>
-                    <View style={styles.infoBox}>
-                        <Ionicons name="shield-checkmark" size={24} color={COLORS.primary} style={{ marginRight: 10 }} />
-                        <Text style={styles.infoText}>
+                    <View style={[styles.infoBox, infoBoxStyle]}>
+                        <Ionicons name="shield-checkmark" size={24} color={isDarkMode ? '#81c784' : COLORS.primary} style={{ marginRight: 10 }} />
+                        <Text style={[styles.infoText, infoTextStyle]}>
                             Por seguridad, necesitamos verificar tu contraseña actual antes de realizar cambios.
                         </Text>
                     </View>
@@ -109,10 +118,12 @@ const ChangePasswordScreen = ({ navigation }) => {
                         update={setCurrentPassword} 
                         show={showCurrent} 
                         toggle={setShowCurrent} 
-                        styles={styles} // Pass styles as prop
+                        styles={styles} 
+                        colors={colors}
+                        isDarkMode={isDarkMode}
                     />
 
-                    <View style={styles.divider} />
+                    <View style={[styles.divider, { backgroundColor: colors.borderColor }]} />
 
                     <PasswordInput 
                         label="Nueva Contraseña" 
@@ -120,7 +131,9 @@ const ChangePasswordScreen = ({ navigation }) => {
                         update={setNewPassword} 
                         show={showNew} 
                         toggle={setShowNew} 
-                        styles={styles} // Pass styles as prop
+                        styles={styles}
+                        colors={colors}
+                        isDarkMode={isDarkMode}
                     />
 
                     <PasswordInput 
@@ -129,7 +142,9 @@ const ChangePasswordScreen = ({ navigation }) => {
                         update={setConfirmPassword} 
                         show={showConfirm} 
                         toggle={setShowConfirm} 
-                        styles={styles} // Pass styles as prop
+                        styles={styles}
+                        colors={colors}
+                        isDarkMode={isDarkMode}
                     />
 
                     <TouchableOpacity 
@@ -149,19 +164,20 @@ const ChangePasswordScreen = ({ navigation }) => {
     );
 };
 
-const PasswordInput = ({ label, value, update, show, toggle, styles }) => (
+const PasswordInput = ({ label, value, update, show, toggle, styles, colors, isDarkMode }) => (
     <View style={{ marginBottom: 15 }}>
-        <Text style={styles.label}>{label}</Text>
-        <View style={styles.inputContainer}>
+        <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>
+        <View style={[styles.inputContainer, { backgroundColor: isDarkMode ? '#333' : 'white', borderColor: colors.borderColor }]}>
             <TextInput
-                style={styles.input}
+                style={[styles.input, { color: colors.textPrimary }]}
                 value={value}
                 onChangeText={update}
                 placeholder={`Ingresa ${label.toLowerCase()}`}
+                placeholderTextColor="#888"
                 secureTextEntry={!show}
             />
             <TouchableOpacity onPress={() => toggle(!show)} style={{ padding: 10 }}>
-                <Ionicons name={show ? "eye-off" : "eye"} size={24} color="#666" />
+                <Ionicons name={show ? "eye-off" : "eye"} size={24} color={colors.textSecondary} />
             </TouchableOpacity>
         </View>
     </View>

@@ -15,11 +15,14 @@ import CEIndicator from '../components/CEIndicator';
 import TempIndicator from '../components/TempIndicator';
 // LineChartComponent eliminado de esta vista para limpieza
 
+import { useTheme } from '../context/ThemeContext';
+
 const DashboardScreen = () => {
     const insets = useSafeAreaInsets();
     const navigation = useNavigation();
+    const { colors } = useTheme(); // Hook de tema
     
-    // Usamos el Hook para toda la lógica de datos
+    // ... logic ...
     const { 
         currentData, 
         chartData, 
@@ -28,40 +31,46 @@ const DashboardScreen = () => {
         triggerSimulation 
     } = useMonitoringData();
     
-    // Obtener contadores de notificaciones
     const { unreadCount } = useNotifications();
 
-    // --- FUNCIÓN DE CERRAR SESIÓN ---
-    const handleLogout = async () => {
-        try {
-            await auth.signOut();
-        } catch (error) {
-            console.error("Error al cerrar sesión:", error);
-            Alert.alert("Error", "No se pudo cerrar la sesión.");
-        }
+    const handleLogout = () => {
+        Alert.alert("Cerrar Sesión", "¿Estás seguro?", [
+            { text: "Cancelar", style: "cancel" },
+            { 
+                text: "Salir", 
+                style: "destructive", 
+                onPress: async () => {
+                    try {
+                        await auth.signOut();
+                    } catch (error) {
+                        console.error("Error al cerrar sesión:", error);
+                        Alert.alert("Error", "No se pudo cerrar la sesión.");
+                    }
+                }
+            }
+        ]);
     };
 
     if (loading) {
         return (
-            <View style={styles.loadingContainer}>
-                <ActivityIndicator size="large" color="#1a4d2e" />
-                <Text style={{marginTop: 10}}>Conectando con el ecosistema...</Text>
+            <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
+                <ActivityIndicator size="large" color={colors.primary} />
+                <Text style={{marginTop: 10, color: colors.textSecondary}}>Conectando con el ecosistema...</Text>
             </View>
         );
     }
 
     return (
-        <ScrollView style={styles.dashboard}>
-            <View style={[styles.header, { paddingTop: insets.top + 20 }]}>
+        <ScrollView style={[styles.dashboard, { backgroundColor: colors.background }]}>
+            <View style={[styles.header, { paddingTop: insets.top + 20, backgroundColor: colors.cardBg, shadowColor: colors.textPrimary }]}>
                 <View style={styles.headerContent}>
-                    <Text style={styles.headerTitle}>Monitoreo Hidropónico</Text>
+                    <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Monitoreo Hidropónico</Text>
                     <Text style={styles.headerSubtitle}>Estado: {connectionStatus}</Text>
                 </View>
 
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    {/* Botón de Notificaciones */}
-                    <TouchableOpacity style={styles.iconButton} onPress={() => navigation.navigate('Notifications')}>
-                        <Ionicons name="notifications-outline" size={24} color="white" />
+                    <TouchableOpacity style={[styles.iconButton, { backgroundColor: colors.mode === 'dark' ? '#333' : 'rgba(0,0,0,0.1)' }]} onPress={() => navigation.navigate('Notifications')}>
+                        <Ionicons name="notifications-outline" size={24} color={colors.mode === 'dark' ? 'white' : COLORS.secondary} />
                         {unreadCount > 0 && (
                             <View style={styles.badge}>
                                 <Text style={styles.badgeText}>{unreadCount}</Text>
@@ -69,19 +78,17 @@ const DashboardScreen = () => {
                         )}
                     </TouchableOpacity>
 
-                    {/* Botón de Configuración */}
-                    <TouchableOpacity style={styles.iconButton} onPress={() => navigation.navigate('Settings')}>
-                        <Ionicons name="settings-outline" size={24} color="white" />
+                    <TouchableOpacity style={[styles.iconButton, { backgroundColor: colors.mode === 'dark' ? '#333' : 'rgba(0,0,0,0.1)' }]} onPress={() => navigation.navigate('Settings')}>
+                        <Ionicons name="settings-outline" size={24} color={colors.mode === 'dark' ? 'white' : COLORS.secondary} />
                     </TouchableOpacity>
                     
-                    {/* Botón Salir (Estilo unificado) */}
                     <TouchableOpacity style={[styles.iconButton, {backgroundColor: 'rgba(255, 82, 82, 0.2)'}]} onPress={handleLogout}>
                         <Ionicons name="log-out-outline" size={24} color="#FF5252" />
                     </TouchableOpacity>
                 </View>
             </View>
-
-            <Text style={styles.sectionTitle}>Estado Actual</Text>
+            
+            <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Estado Actual</Text>
             <View style={styles.indicatorsGrid}>
                 {/* AGUA */}
                 <TouchableOpacity 

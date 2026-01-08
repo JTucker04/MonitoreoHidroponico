@@ -4,13 +4,13 @@ import { LineChart } from 'react-native-chart-kit';
 
 const screenWidth = Dimensions.get('window').width;
 
-const LineChartComponent = ({ title, data, color, unit }) => {
+const LineChartComponent = ({ title, data, color, unit, textColor = '#333', backgroundColor = '#fff' }) => {
     // Manejo de datos vacíos para evitar errores
     if (!data || !data.labels || data.labels.length === 0) {
         return (
-            <View style={styles.chartContainer}>
-                <Text style={styles.chartTitle}>{title}</Text>
-                <Text style={{textAlign: 'center', padding: 20, color: '#999'}}>Cargando historial...</Text>
+            <View style={[styles.chartContainer, { backgroundColor }]}>
+                <Text style={[styles.chartTitle, { color: textColor }]}>{title}</Text>
+                <Text style={{textAlign: 'center', padding: 20, color: textColor, opacity: 0.6 }}>Cargando historial...</Text>
             </View>
         );
     }
@@ -27,11 +27,11 @@ const LineChartComponent = ({ title, data, color, unit }) => {
     };
     
     const chartConfig = {
-        backgroundGradientFrom: '#fff',
-        backgroundGradientTo: '#fff',
+        backgroundGradientFrom: backgroundColor,
+        backgroundGradientTo: backgroundColor,
         decimalPlaces: 1, 
-        color: (opacity = 1) => `rgba(0, 0, 0, ${opacity})`,
-        labelColor: (opacity = 1) => `rgba(51, 51, 51, ${opacity})`,
+        color: (opacity = 1) => textColor === '#333' ? `rgba(0, 0, 0, ${opacity})` : `rgba(255, 255, 255, ${opacity})`, // Adaptar color de lineas guía
+        labelColor: (opacity = 1) => textColor,
         propsForDots: {
             r: '3',
             strokeWidth: '1',
@@ -41,8 +41,8 @@ const LineChartComponent = ({ title, data, color, unit }) => {
     };
 
     return (
-        <View style={styles.chartContainer}>
-            <Text style={styles.chartTitle}>{title}</Text>
+        <View style={[styles.chartContainer, { backgroundColor }]}>
+            <Text style={[styles.chartTitle, { color: textColor }]}>{title}</Text>
             <LineChart
                 data={chartData}
                 width={screenWidth - 40} 

@@ -25,6 +25,28 @@ export const COLORS = {
     gradCe: ['#F7971E', '#FFD200'],
 };
 
+export const lightTheme = {
+    ...COLORS,
+    background: '#F0F4F8',
+    cardBg: '#FFFFFF',
+    textPrimary: '#1a4d2e',
+    textSecondary: '#546E7A',
+    borderColor: '#ddd',
+    mode: 'light'
+};
+
+export const darkTheme = {
+    ...COLORS,
+    background: '#121212',
+    cardBg: '#1E1E1E',
+    textPrimary: '#E0E0E0', 
+    textSecondary: '#B0B0B0',
+    primary: '#4CAF50', // Brighter green for contrast in dark mode? Or keep brand? Let's keep brand identity but readable.
+    // Overriding textPrimary to be light is key.
+    borderColor: '#333',
+    mode: 'dark'
+};
+
 export const SIZES = {
     base: 8,
     font: 14,
