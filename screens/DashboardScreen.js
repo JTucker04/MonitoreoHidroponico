@@ -4,7 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { auth } from '../constants/firebaseConfig';
 import { useMonitoringData } from '../context/MonitoringContext';
-import { useNotifications } from '../context/NotificationContext'; // Importar contexto
+import { useNotifications } from '../context/NotificationContext';
+import { useSettings } from '../context/SettingsContext'; // Importar hook de configuración
 import { COLORS, SIZES } from '../constants/theme';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -32,7 +33,12 @@ const DashboardScreen = () => {
         triggerSimulation 
     } = useMonitoringData();
     
-    const { unreadCount } = useNotifications();
+const { unreadCount } = useNotifications();
+    const { settings } = useSettings(); // Acceder a configuración
+
+    // Calcular litros dinámicamente basado en la capacidad configurada
+    const tankCapacity = parseInt(settings?.tankCapacity) || 50; // Default 50L
+    const calculatedLiters = Math.floor(((currentData.waterPercent || 0) / 100) * tankCapacity);
 
     const handleLogout = () => {
         Alert.alert("Cerrar Sesión", "¿Estás seguro?", [
@@ -105,7 +111,7 @@ const DashboardScreen = () => {
                     icon: 'water'
                 })}
             >
-                <WaterLevelBar percentage={currentData.waterPercent || 0} liters={currentData.waterLiters || 0} />
+                <WaterLevelBar percentage={currentData.waterPercent || 0} liters={calculatedLiters} />
             </TouchableOpacity>
 
             <View style={styles.indicatorsGrid}>
@@ -179,14 +185,7 @@ const DashboardScreen = () => {
 
             </View>
 
-            {/* BOTÓN SECRETO PARA LA PRESENTACIÓN */}
-            <TouchableOpacity style={styles.simButton} onPress={() => {
-                triggerSimulation().then(() => {
-                    // Feedback visual opcional, aunque la gráfica se mueve sola
-                }).catch(err => Alert.alert("Error", err.message));
-            }}>
-                <Text style={styles.simButtonText}>🔄 Simular Lectura de Sensores</Text>
-            </TouchableOpacity>
+{/* BOTÓN SECRETO ELIMINADO PARA EVITAR CONFLICTOS CON SENSORES REALES */}
 
             <View style={{height: 40}} /> 
         </ScrollView>

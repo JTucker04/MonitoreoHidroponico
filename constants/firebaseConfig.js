@@ -19,21 +19,21 @@ import { initializeAuth, getReactNativePersistence } from 'firebase/auth';
 
 // ... config ...
 
-// Inicializar Firebase (Compat + Persistence)
+// Inicializar Firebase (Compat)
 let app;
 if (!firebase.apps.length) {
   console.log("Firebase: Initializing app...");
   app = firebase.initializeApp(firebaseConfig);
   
-  // Configurar persistencia explícitamente para React Native
-  try {
-    initializeAuth(app, {
-      persistence: getReactNativePersistence(AsyncStorage)
-    });
-    console.log("Firebase: Auth initialized with AsyncStorage persistence");
-  } catch (e) {
-    console.log("Firebase: Auth already initialized or error", e);
-  }
+  // COMENTADO TEMPORALMENTE: Persistencia puede causar bloqueos si hay datos corruptos
+  // try {
+  //   initializeAuth(app, {
+  //     persistence: getReactNativePersistence(AsyncStorage)
+  //   });
+  //   console.log("Firebase: Auth initialized with AsyncStorage persistence");
+  // } catch (e) {
+  //   console.log("Firebase: Auth already initialized or error", e);
+  // }
 
 } else {
   console.log("Firebase: App already initialized");
@@ -41,19 +41,7 @@ if (!firebase.apps.length) {
 }
 
 const auth = firebase.auth();
-auth.languageCode = 'es'; // Configurar idioma de correos a Español
-
-console.log("Firebase Config: Auth instance created:", auth ? "YES" : "NO");
-if (auth) {
-    console.log("Firebase Config: Auth methods:", Object.keys(auth).filter(k => k.startsWith('sign')));
-}
-
-// Habilitar logs detallados de base de datos para depuración
-firebase.database.enableLogging(true);
+// firebase.database.enableLogging(true); // Deshabilitamos logs ruidosos para limpiar consola
 
 const db = firebase.database();
-
-// Probemos sin forzar goOnline explicitamente al inicio para evitar crashes
-// db.goOnline();
-
 export { auth, db, firebaseConfig };

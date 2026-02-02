@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { subscribeToCurrentData, subscribeToHistoryData, generateSimulatedData, saveSimulatedData, populateFakeHistory, saveHistoricalRecord } from '../services/firebaseService';
+import { db, firebaseConfig } from '../constants/firebaseConfig'; // IMPORTAMOS DB Y CONFIG
 import { useNotifications } from './NotificationContext';
 import { useSettings } from './SettingsContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -125,42 +126,10 @@ export const MonitoringProvider = ({ children }) => {
     };
 
     const triggerSimulation = async () => {
-        try {
-            // 1. GENERAR (Instantáneo, sin red)
-            const newData = generateSimulatedData();
-            
-            console.log("Simulación local generada. Actualizando UI...");
-            
-            // 2. ACTUALIZAR UI (Instantáneo)
-            setCurrentData(newData);
-            
-            const date = new Date(newData.timestamp);
-            const timeLabel = `${date.getHours()}:${date.getMinutes() < 10 ? '0' : ''}${date.getMinutes()}`;
-            
-            setChartData(prev => ({
-                water: { labels: [...prev.water.labels, timeLabel], data: [...prev.water.data, newData.waterPercent] },
-                ph: { labels: [...prev.ph.labels, timeLabel], data: [...prev.ph.data, newData.phValue] },
-                ce: { labels: [...prev.ce.labels, timeLabel], data: [...prev.ce.data, newData.ceValue] },
-                temp: { labels: [...prev.temp.labels, timeLabel], data: [...prev.temp.data, newData.tempValue] },
-                humidity: { labels: [...prev.humidity.labels || [], timeLabel], data: [...prev.humidity.data || [], newData.humidityValue] },
-            }));
-
-            // ALSO Update History Data for filtering consistency
-            setHistoryData(prev => [...prev, newData]);
-
-            checkAlerts(newData);
-
-            // 3. GUARDAR EN NUBE (Segundo plano)
-            try {
-                await saveSimulatedData(newData);
-                console.log("Datos sincronizados con la nube.");
-            } catch (netErr) {
-                console.warn("Fallo al guardar en nube (Offline?), pero la app sigue funcionando localmente.", netErr);
-            }
-
-        } catch (error) {
-            console.error(error);
-        }
+        // DESHABILITADO: Para evitar sobrescribir datos reales del ESP32
+        // generateSimulatedData y saveSimulatedData ya no se deben usar en producción
+        console.log("Simulación deshabilitada en modo producción");
+        // alert("Simulación desactivada para ver datos reales");
     };    // ... (rest of the code)
 
     // ESTADO DE INICIALIZACIÓN: Esperar a cargar caché antes de renderizar app
@@ -172,6 +141,20 @@ export const MonitoringProvider = ({ children }) => {
         const init = async () => {
             console.log("[MonitoringContext] Starting initialization...");
             setLoading(true); // Mostrar loading mientras cargamos caché
+
+            // PRUEBA DE DIAGNÓSTICO HTTP (Bypass sockets)
+            try {
+                console.log("🔍 Probando acceso HTTP directo a Firebase...");
+                const response = await fetch(`${firebaseConfig.databaseURL}/.json?shallow=true`);
+                console.log("🔍 HTTP Status:", response.status);
+                if (response.ok) {
+                    console.log("✅ Acceso HTTP exitoso (Internet OK). El bloqueo es de WebSockets.");
+                } else {
+                    console.log("❌ Acceso HTTP fallido via fetch. Posible bloqueo de IP o DNS.");
+                }
+            } catch (err) {
+                 console.log("❌ Error fatal en fetch HTTP:", err.message);
+            }
 
             try {
                 // 1. Cargar Caché
@@ -217,6 +200,7 @@ export const MonitoringProvider = ({ children }) => {
 
         const handleCurrent = (data) => {
             if (isMounted && data) {
+                console.log("🔥 [Context] Data recibida en handleCurrent:", data); // DEBUG LOG
                 setCurrentData(data);
                 // Si llega data real, actualizamos caché inmediatamente
                 AsyncStorage.setItem(CURRENT_DATA_CACHE_KEY, JSON.stringify(data)).catch(e => console.error(e));
@@ -233,6 +217,86 @@ export const MonitoringProvider = ({ children }) => {
             console.error("Firebase Error:", error);
             if (isMounted) setConnectionStatus("Error de conexión 🔴");
         };
+
+        // MONITOREO DE CONEXIÓN Y FALLBACK HTTP
+        const connectedRef = db.ref(".info/connected");
+        
+        let fallbackInterval = null;
+        const startHttpFallback = () => {
+            if (fallbackInterval) return;
+            console.log("⚠️ [Fallback] Iniciando modo HTTP Polling (Red Restringida detectada)");
+            setConnectionStatus("Modo HTTP (Lento) 🟠");
+            
+            const fetchDataHttp = async () => {
+                try {
+                    const response = await fetch(`${firebaseConfig.databaseURL}/sensores.json`);
+                    if (response.ok) {
+                        const data = await response.json();
+                        if (data) {
+                            // Mapeo seguro (DUPLICADO de firebaseService para consistencia en modo HTTP)
+                            const formatVal = (val) => parseFloat(Number(val || 0).toFixed(2));
+                            
+                            // Lógica TDS -> CE (Conductividad)
+                            // Escenario: El ESP32 puede mandar 'ceValue' o 'tds'.
+                            // Si el valor es > 50, ASUMIMOS que es PPM (TDS) y no mS/cm (EC), 
+                            // porque la EC en hidroponía raramente supera 5.0 (y el agua de mar es 50).
+                            let rawCe = data.ceValue || data.tds || 0;
+                            
+                            if (rawCe > 50) {
+                                // Es probable que sea TDS (ppm). Convertimos a EC (mS/cm).
+                                // Factor estandar: EC = TDS / 500
+                                rawCe = rawCe / 500;
+                            }
+
+                            const mappedData = {
+                                waterPercent: data.waterPercent || 0,
+                                waterLiters: data.waterLiters || 0,
+                                phValue: formatVal(data.phValue),
+                                ceValue: formatVal(rawCe),
+                                tempValue: formatVal(data.tempValue),
+                                humidityValue: data.humidityValue || 0,
+                                timestamp: data.timestamp || Date.now()
+                            };
+
+                            console.log("🔄 [HTTP] Datos procesados:", mappedData);
+                            handleCurrent(mappedData);
+                        }
+                    }
+                } catch (e) {
+                    console.warn("Fallback HTTP error:", e);
+                }
+            };
+
+            fetchDataHttp(); // Primera llamada inmediata
+            fallbackInterval = setInterval(fetchDataHttp, 3000); // Repetir cada 3s
+        };
+
+        const stopFallback = () => {
+            if (fallbackInterval) {
+                console.log("🟢 [Fallback] Deteniendo modo HTTP (Socket recuperado)");
+                clearInterval(fallbackInterval);
+                fallbackInterval = null;
+            }
+        };
+
+        // Temporizador para decidir si activar fallback
+        let connectionTimeout = setTimeout(() => {
+            console.log("⏳ [Timeout] Websocket tardó mucho. Activando Fallback HTTP...");
+            startHttpFallback();
+        }, 5000); // Si en 5s no conecta, activar HTTP
+
+        connectedRef.on("value", (snap) => {
+            if (snap.val() === true) {
+                console.log("🔥 [Context] Firebase Connected (WebSocket OK)!");
+                setConnectionStatus("En línea 🟢"); // Cambiado texto para ser consistentes
+                clearTimeout(connectionTimeout); // Cancelar timeout
+                stopFallback(); // Si logramos conectar por socket, paramos el HTTP
+            } else {
+                console.log("🔥 [Context] Firebase Disconnected per .info/connected");
+                // Si se desconecta, reiniciamos el timeout para volver a intentar fallback si no vuelve pronto
+                // (Opcional: podriamos activar fallback inmediatamente si ya estabamos conectados)
+            }
+        });
 
         // Iniciar
         init();

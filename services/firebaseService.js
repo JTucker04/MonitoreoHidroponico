@@ -1,11 +1,14 @@
 import { db } from '../constants/firebaseConfig';
 
 // Referencias a la base de datos
-const currentRef = db.ref('currentData');
+// Referencias a la base de datos
+const currentRef = db.ref('sensores');
+// Mantener historial separado si la ESP32 no lo llena, la app puede ir guardando snapshots si modificamos el backend, 
+// o simplemente leemos 'sensores' que parece ser solo el estado actual.
 const historyRef = db.ref('historicalData');
 
 /**
- * Suscribe a cambios en Current Data
+ * Suscribe a cambios en Current Data ('sensores')
  * @param {function} callback - Función a ejecutar con los datos
  * @param {function} onError - Manejo de errores
  * @returns {function} Función para desuscribirse
@@ -13,7 +16,31 @@ const historyRef = db.ref('historicalData');
 export const subscribeToCurrentData = (callback, onError) => {
     const handleData = (snapshot) => {
         const data = snapshot.val();
-        if (data) callback(data);
+        if (data) {
+            // Mapeo seguro para evitar crashes si faltan campos
+            // Redondeamos a 2 decimales para mejor visualización
+            // Usamos String para evitar que 26.80 se vuelva 26.8 si se prefiere consistencia visual
+            const formatVal = (val) => parseFloat(Number(val || 0).toFixed(2));
+
+            // Lógica TDS -> CE (Conductividad)
+            let rawCe = data.ceValue || data.tds || 0;
+            
+            // Si el valor es > 50, ASUMIMOS que es PPM (TDS) y convertimos a EC
+            if (rawCe > 50) {
+                rawCe = rawCe / 500;
+            }
+
+            const mappedData = {
+                waterPercent: data.waterPercent || 0,
+                waterLiters: data.waterLiters || 0, 
+                phValue: formatVal(data.phValue),
+                ceValue: formatVal(rawCe), 
+                tempValue: formatVal(data.tempValue), 
+                humidityValue: data.humidityValue || 0,
+                timestamp: data.timestamp || Date.now()
+            };
+            callback(mappedData);
+        }
     };
     currentRef.on('value', handleData, onError);
     return () => currentRef.off('value', handleData);
