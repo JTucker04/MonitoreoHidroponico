@@ -4,7 +4,7 @@ import { LineChart } from 'react-native-chart-kit';
 
 const screenWidth = Dimensions.get('window').width;
 
-const LineChartComponent = ({ title, data, color, unit, textColor = '#333', backgroundColor = '#fff', scrollable = false }) => {
+const LineChartComponent = ({ title, data, color, unit, textColor = '#333', backgroundColor = '#fff', scrollable = false, minMax = null }) => {
     // Manejo de datos vacíos para evitar errores
     if (!data || !data.labels || data.labels.length === 0) {
         return (
@@ -16,29 +16,48 @@ const LineChartComponent = ({ title, data, color, unit, textColor = '#333', back
     }
 
     // Si es estático (Reciente), ocultamos algunas etiquetas X para que no se amontonen
-    const displayLabels = data.labels.map((label, index) => {
-        if (scrollable) return label; // En scrollable mostramos todas
-        // En estático, priorizamos el ÚLTIMO dato (index == length-1) y vamos alternando hacia atrás
-        // (total - 1 - index) % 2 === 0 asegura que el último siempre sea par (0) y se muestre
-        return (data.labels.length - 1 - index) % 2 === 0 ? label : ''; 
+    // Además, EVITAMOS DUPLICADOS (ej. muchas veces la misma hora)
+    const displayLabels = [];
+    let lastLabel = '';
+    
+    // Check rápido: Si el primero y el último son iguales (todo en el mismo minuto),
+    // solo mostramos el último para no ver "19:56 ...... 19:56"
+    const firstLabel = data.labels[0];
+    const finalLabel = data.labels[data.labels.length - 1];
+    const hideFirst = (firstLabel === finalLabel) && data.labels.length > 1;
+
+    data.labels.forEach((label, index) => {
+         // Lógica para no repetir etiquetas adyacentes si son iguales (ej "10:00", "10:00")
+         // Solo mostramos si cambio respecto a la ultima MOSTRADA o si es la primera/ultima
+         let shows = (label !== lastLabel) || index === 0 || index === data.labels.length - 1;
+         
+         if (index === 0 && hideFirst) shows = false; // Ocultar el primero si es redundante con el último
+
+         if (shows) {
+             if (scrollable) {
+                 displayLabels.push(label);
+                 lastLabel = label;
+             } else {
+                 // Estático: Filtrar aún más para que quepan
+                 // (total - 1 - index) % 2 === 0
+                 if ((data.labels.length - 1 - index) % 2 === 0) {
+                     displayLabels.push(label);
+                     lastLabel = label;
+                 } else {
+                     displayLabels.push('');
+                 }
+             }
+         } else {
+             displayLabels.push('');
+         }
     });
 
-    const chartData = {
-        labels: displayLabels,
-        datasets: [
-            {
-                data: data.data,
-                color: (opacity = 1) => color, 
-                strokeWidth: 2 
-            }
-        ]
-    };
-    
+    // Configuración base
     const chartConfig = {
         backgroundGradientFrom: backgroundColor,
         backgroundGradientTo: backgroundColor,
         decimalPlaces: 1, 
-        color: (opacity = 1) => textColor === '#333' ? `rgba(0, 0, 0, ${opacity})` : `rgba(255, 255, 255, ${opacity})`, // Adaptar color de lineas guía
+        color: (opacity = 1) => textColor === '#333' ? `rgba(0, 0, 0, ${opacity})` : `rgba(255, 255, 255, ${opacity})`, 
         labelColor: (opacity = 1) => textColor,
         propsForDots: {
             r: '3',
@@ -48,18 +67,84 @@ const LineChartComponent = ({ title, data, color, unit, textColor = '#333', back
         yAxisSuffix: unit ? ` ${unit}` : '',
     };
 
-    // Calcular rango para etiquetas fijas
-    const values = data.data;
-    const minVal = Math.min(...values);
-    const maxVal = Math.max(...values);
-    const range = maxVal - minVal || 10; // Evitar división por cero
+    // Validar valores para evitar NaNs
+    const validValues = data.data.filter(v => typeof v === 'number' && isFinite(v));
+    // Si no hay valores válidos, usar default 0 para evitar crash
+    const values = validValues.length > 0 ? validValues : [0];
+
+    // --- LÓGICA DE ESCALADO ---
+    let minVal = Math.min(...values);
+    let maxVal = Math.max(...values);
+    
+    if (minMax) {
+        minVal = minMax[0];
+        maxVal = minMax[1];
+    } else {
+        // Escala Inteligente (Smart Scaling)
+        const getMinSpread = (u) => {
+            if (!u) return 1;
+            if (u.includes('pH')) return 2.0;
+            if (u.includes('°')) return 3.0;
+            if (u.includes('%')) return 10.0;
+            if (u.includes('mS')) return 1.0;
+            return 2.0; 
+        };
+
+        const minSpread = getMinSpread(unit);
+
+        if ((maxVal - minVal) < minSpread) {
+            const mid = (maxVal + minVal) / 2;
+            minVal = mid - (minSpread / 2);
+            maxVal = mid + (minSpread / 2);
+        }
+        
+        const padding = (maxVal - minVal) * 0.05;
+        minVal -= padding;
+        maxVal += padding;
+
+        if (unit && (unit.includes('%') || unit.includes('mS') || unit.includes('pH')) && minVal < 0) {
+           minVal = 0; 
+        }
+    }
+
+    // Dataset Invisible 1: Piso (Todo minVal)
+    const floorData = new Array(displayLabels.length).fill(minVal);
+    // Dataset Invisible 2: Techo (Todo maxVal)
+    const ceilingData = new Array(displayLabels.length).fill(maxVal);
+
+    const chartData = {
+        labels: displayLabels,
+        datasets: [
+            {
+                data: data.data,
+                color: (opacity = 1) => color, 
+                strokeWidth: 2 
+            },
+            // Datasets invisibles para "enmarcar" el dominio Y sin hacer líneas raras
+            {
+                data: floorData, 
+                color: () => 'rgba(0,0,0,0)', 
+                strokeWidth: 0,
+                withDots: false
+            },
+            {
+                data: ceilingData, 
+                color: () => 'rgba(0,0,0,0)', 
+                strokeWidth: 0,
+                withDots: false
+            }
+        ]
+    };
+
+    const range = maxVal - minVal;
     
     // Generar 4 segmentos visuales
     const segments = 4;
     const yLabels = [];
     for (let i = segments; i >= 0; i--) {
         const val = minVal + (range * (i / segments));
-        yLabels.push(val.toFixed(1));
+        // Si tienes minMax, mostramos enteros (0, 25, 50, 75, 100) o fijo 1 decimal
+        yLabels.push(Number.isInteger(val) ? val.toString() : val.toFixed(1));
     }
 
     // Ref para el scroll

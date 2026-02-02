@@ -19,7 +19,7 @@ const MetricDetailScreen = ({ route }) => {
     const insets = useSafeAreaInsets();
     const safeTop = Math.max(insets.top, Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : 0);
 
-    const { title, currentValue, unit, color, gradientColors, icon, metricKey } = route.params;
+    const { title, currentValue, unit, color, gradientColors, icon, metricKey, minMax } = route.params;
     
     // ... existing logic ...
     const [timeRange, setTimeRange] = React.useState('recent');
@@ -36,7 +36,14 @@ const MetricDetailScreen = ({ route }) => {
     };
 
     const { chartData, historyData } = useMonitoringData(); // Acceder a data cruda
-    const fullData = (metricKey && chartData && chartData[metricKey]) ? chartData[metricKey] : (route.params.data || { labels: [], data: [] });
+    
+    // PRIORIDAD ABSOLUTA: Usar datos del contexto (Live). 
+    // Fallback a params solo si el contexto está vacío (ej. primera carga) o si no hay key.
+    const fullData = (metricKey && chartData && chartData[metricKey] && chartData[metricKey].labels.length > 0) 
+        ? chartData[metricKey] 
+        : (route.params.data || { labels: [], data: [] });
+
+    console.log(`[MetricDetail] Renderizando ${metricKey}. Puntos Live: ${chartData?.[metricKey]?.labels?.length}, Puntos Route: ${route.params.data?.labels?.length}`);
 
     // Helper para formatear fecha visual
     const formatDate = (date) => {
@@ -271,6 +278,7 @@ const MetricDetailScreen = ({ route }) => {
                             textColor={colors.textSecondary} 
                             backgroundColor={colors.cardBg}
                             scrollable={timeRange === 'full'}
+                            minMax={minMax} // Pasamos el rango forzado (si existe)
                         />
                     ) : (
                         <View style={{ padding: 20, alignItems: 'center', height: 220, justifyContent: 'center' }}>

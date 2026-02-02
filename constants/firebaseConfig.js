@@ -25,15 +25,15 @@ if (!firebase.apps.length) {
   console.log("Firebase: Initializing app...");
   app = firebase.initializeApp(firebaseConfig);
   
-  // COMENTADO TEMPORALMENTE: Persistencia puede causar bloqueos si hay datos corruptos
-  // try {
-  //   initializeAuth(app, {
-  //     persistence: getReactNativePersistence(AsyncStorage)
-  //   });
-  //   console.log("Firebase: Auth initialized with AsyncStorage persistence");
-  // } catch (e) {
-  //   console.log("Firebase: Auth already initialized or error", e);
-  // }
+  // Configurar persistencia explícitamente para React Native
+  try {
+    initializeAuth(app, {
+      persistence: getReactNativePersistence(AsyncStorage)
+    });
+    console.log("Firebase: Auth initialized with AsyncStorage persistence");
+  } catch (e) {
+    console.log("Firebase: Auth already initialized or error", e);
+  }
 
 } else {
   console.log("Firebase: App already initialized");

@@ -8,11 +8,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const NOTIFICATIONS_CACHE_KEY = 'NOTIFICATIONS_CACHE';
 
-// Configuración Global de Notificaciones (Para que se muestren en foreground)
+// Configuración Global de Notificaciones
+// MODIFICADO: No mostrar banner ni sonido si la app está abierta (Foreground)
 Notifications.setNotificationHandler({
     handleNotification: async () => ({
-        shouldShowBanner: true,
-        shouldPlaySound: true,
+        shouldShowBanner: false, // No interrumpir al usuario
+        shouldPlaySound: false,  // Silencio en foreground
         shouldSetBadge: false,
         shouldShowList: true,
     }),

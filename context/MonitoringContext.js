@@ -42,41 +42,106 @@ export const MonitoringProvider = ({ children }) => {
     const [loading, setLoading] = useState(true);
     const [connectionStatus, setConnectionStatus] = useState("Conectando...");
     
-    // Lógica de Alertas
+    // Referencias para evitar spam (Lógica de Estado/Latch)
+    const activeAlerts = useRef({}); // Guarda 'true' si la alerta está activa actualmente
+    const lastHistorySave = useRef(0); // Para controlar el guardado en historial (Auto-Save)
+
+    // Lógica de Alertas Inteligentes
     const checkAlerts = (data) => {
         const currentSettings = settingsRef.current;
         if (!data || !currentSettings) return;
 
-        // Alerta Agua Baja
-        if (data.waterPercent < currentSettings.waterMin) {
-            sendAlertRef.current("💧 Nivel de Agua Crítico", `El tanque está al ${data.waterPercent}%. Rellene pronto. (<${currentSettings.waterMin}%)`, 'danger');
-        }
+        // Helper: Solo envía alerta si NO estaba activa antes.
+        // Se resetea automáticamente cuando la condición deja de cumplirse.
+        const manageAlert = (condition, key, title, body, type) => {
+            if (condition) {
+                // Si la condición se cumple y NO estábamos en alerta -> ENVIAR
+                if (!activeAlerts.current[key]) {
+                    console.log(`🔔 Inicio de alerta: ${title}`);
+                    sendAlertRef.current(title, body, type);
+                    activeAlerts.current[key] = true;
+                }
+            } else {
+                // Si la condición YA NO se cumple y estábamos en alerta -> RESETEAR
+                if (activeAlerts.current[key]) {
+                    console.log(`🟢 Fin de alerta: ${key} (Vuelta a la normalidad)`);
+                    activeAlerts.current[key] = false;
+                }
+            }
+        };
+
+        // 1. Agua (Baja)
+        manageAlert(
+            data.waterPercent < currentSettings.waterMin,
+            'waterLow',
+            "💧 Nivel de Agua Crítico",
+            `El tanque está al ${data.waterPercent}%. Rellene pronto. (<${currentSettings.waterMin}%)`,
+            'danger'
+        );
         
-        // Alerta pH
-        if (data.phValue < currentSettings.phMin || data.phValue > currentSettings.phMax) {
-            sendAlertRef.current("⚠️ Alerta de pH", `El pH está fuera de rango: ${data.phValue} (Óptimo: ${currentSettings.phMin}-${currentSettings.phMax})`, 'warning');
-        }
+        // 2. pH (Fuera de Rango)
+        manageAlert(
+            data.phValue < currentSettings.phMin || data.phValue > currentSettings.phMax,
+            'phBad',
+            "⚠️ Alerta de pH",
+            `El pH está fuera de rango: ${data.phValue} (Óptimo: ${currentSettings.phMin}-${currentSettings.phMax})`,
+            'warning'
+        );
 
-        // Alerta Temperatura
-        if (data.tempValue < currentSettings.tempCriticalMin || data.tempValue > currentSettings.tempCriticalMax) {
-            sendAlertRef.current("🌡️ Alerta de Temperatura", `Temperatura crítica del agua: ${data.tempValue}°C`, 'danger');
-        } else if (data.tempValue > currentSettings.tempMax) {
-            sendAlertRef.current("🌡️ Temperatura Alta", `El agua está calentándose: ${data.tempValue}°C (>${currentSettings.tempMax}°C)`, 'warning');
-        }
+        // 3. Temperatura (Crítica o Alta)
+        // Prioridad: Si es crítica, ignora la "Alta" simple para no mandar doble
+        const isTempCrit = data.tempValue < currentSettings.tempCriticalMin || data.tempValue > currentSettings.tempCriticalMax;
+        const isTempHigh = !isTempCrit && (data.tempValue > currentSettings.tempMax);
 
-        // Alerta Conductividad
-        if (data.ceValue > currentSettings.ceMax) {
-            sendAlertRef.current("⚡ Conductividad Alta", `La CE está muy alta: ${data.ceValue} mS/cm (>${currentSettings.ceMax})`, 'danger');
-        } else if (data.ceValue < currentSettings.ceMin) {
-             sendAlertRef.current("⚡ Conductividad Baja", `La CE está baja: ${data.ceValue} mS/cm (<${currentSettings.ceMin})`, 'warning');
-        }
+        manageAlert(
+            isTempCrit,
+            'tempCrit',
+            "🌡️ Alerta de Temperatura Crítica",
+            `Temperatura peligrosa: ${data.tempValue}°C`,
+            'danger'
+        );
+        
+        manageAlert(
+            isTempHigh,
+            'tempHigh',
+            "🌡️ Temperatura Alta",
+            `El agua está caliente: ${data.tempValue}°C`,
+            'warning'
+        );
 
-        // Alerta Humedad
-        if (data.humidityValue < currentSettings.humidityMin) {
-            sendAlertRef.current("💧 Humedad Baja", `La humedad relativa es baja: ${data.humidityValue}% (<${currentSettings.humidityMin}%)`, 'warning');
-        } else if (data.humidityValue > currentSettings.humidityMax) {
-            sendAlertRef.current("💦 Humedad Alta", `Exceso de humedad: ${data.humidityValue}% (>${currentSettings.humidityMax}%)`, 'danger');
-        }
+        // 4. Conductividad (Alta o Baja)
+        manageAlert(
+            data.ceValue > currentSettings.ceMax,
+            'ceHigh',
+            "⚡ Conductividad Alta",
+            `La CE es alta: ${data.ceValue} mS/cm`,
+            'danger'
+        );
+
+        manageAlert(
+            data.ceValue < currentSettings.ceMin,
+            'ceLow',
+            "⚡ Conductividad Baja",
+            `La CE es baja: ${data.ceValue} mS/cm`,
+            'warning'
+        );
+
+        // 5. Humedad (Alta o Baja)
+        manageAlert(
+            data.humidityValue < currentSettings.humidityMin,
+            'humLow',
+            "💧 Humedad Baja",
+            `Humedad baja: ${data.humidityValue}%`,
+            'warning'
+        );
+
+        manageAlert(
+            data.humidityValue > currentSettings.humidityMax,
+            'humHigh',
+            "💦 Humedad Alta",
+            `Humedad alta: ${data.humidityValue}%`,
+            'danger'
+        );
     };
 
     // Procesar Histórico
@@ -198,10 +263,52 @@ export const MonitoringProvider = ({ children }) => {
             }
         };
 
+        // Helper para actualizar gráficas en tiempo real
+        const updateChartsWithNewData = (newData) => {
+            if (!newData) return;
+            
+            const date = new Date(newData.timestamp);
+            const timeLabel = `${date.getHours()}:${date.getMinutes() < 10 ? '0' : ''}${date.getMinutes()}`;
+            
+            setChartData(prev => {
+                // Función helper para añadir punto y limitar longitud
+                const addPoint = (prevLabels, prevData, newValue) => {
+                    const newLabels = [...prevLabels, timeLabel];
+                    const newDataPoints = [...prevData, newValue];
+                    
+                    // Limitar a los últimos 50 puntos (antes 20) para mejor visualización
+                    if (newLabels.length > 50) {
+                        return { labels: newLabels.slice(-50), data: newDataPoints.slice(-50) };
+                    }
+                    return { labels: newLabels, data: newDataPoints };
+                };
+
+                return {
+                    water: addPoint(prev.water.labels, prev.water.data, newData.waterPercent),
+                    ph: addPoint(prev.ph.labels, prev.ph.data, newData.phValue),
+                    ce: addPoint(prev.ce.labels, prev.ce.data, newData.ceValue),
+                    temp: addPoint(prev.temp.labels, prev.temp.data, newData.tempValue),
+                    humidity: addPoint(prev.humidity.labels || [], prev.humidity.data || [], newData.humidityValue)
+                };
+            });
+        };
+
         const handleCurrent = (data) => {
             if (isMounted && data) {
                 console.log("🔥 [Context] Data recibida en handleCurrent:", data); // DEBUG LOG
                 setCurrentData(data);
+                
+                // ACTUALIZAR GRÁFICAS EN TIEMPO REAL
+                updateChartsWithNewData(data);
+
+                // GUARDAR EN HISTORIAL (Cada 10 minutos para poblar gráficas extendidas)
+                const now = Date.now();
+                if (now - lastHistorySave.current > 10 * 60 * 1000) {
+                    console.log("💾 Guardando punto en historial (Auto-Save)...");
+                    saveHistoricalRecord(data).catch(e => console.warn("Error guardando historial:", e));
+                    lastHistorySave.current = now;
+                }
+
                 // Si llega data real, actualizamos caché inmediatamente
                 AsyncStorage.setItem(CURRENT_DATA_CACHE_KEY, JSON.stringify(data)).catch(e => console.error(e));
                 setConnectionStatus("En línea 🟢");

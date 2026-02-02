@@ -108,7 +108,8 @@ const { unreadCount } = useNotifications();
                     metricKey: 'water',
                     color: COLORS.info,
                     gradientColors: COLORS.gradWater,
-                    icon: 'water'
+                    icon: 'water',
+                    minMax: [0, 100] // Rango Fijo 0-100%
                 })}
             >
                 <WaterLevelBar percentage={currentData.waterPercent || 0} liters={calculatedLiters} />
@@ -126,7 +127,8 @@ const { unreadCount } = useNotifications();
                         metricKey: 'ph',
                         color: COLORS.success,
                         gradientColors: COLORS.gradPh,
-                        icon: 'flask'
+                        icon: 'flask',
+                        minMax: [4, 9] // Rango Fijo para estabilidad visual
                     })}
                 >
                     <PHIndicator phValue={currentData.phValue || 0} />
