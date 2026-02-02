@@ -142,10 +142,58 @@ export const MonitoringProvider = ({ children }) => {
             `Humedad alta: ${data.humidityValue}%`,
             'danger'
         );
+        manageAlert(
+            data.humidityValue > currentSettings.humidityMax,
+            'humHigh',
+            "💦 Humedad Alta",
+            `Humedad alta: ${data.humidityValue}%`,
+            'danger'
+        );
     };
 
-    // Procesar Histórico
-    const processHistoryData = (dataObj) => {
+    // --- MONITOR DE DESCONEXIÓN (HEARTBEAT) ---
+    useEffect(() => {
+        // Chequear cada minuto si el último dato es muy viejo
+        const heartbeatInterval = setInterval(() => {
+            const lastTimestamp = currentData.timestamp;
+            if (!lastTimestamp) return;
+
+            const now = Date.now();
+            const diffMinutes = (now - lastTimestamp) / 1000 / 60;
+            const OFFLINE_THRESHOLD_MIN = 5; // Alerta si no hay datos en 5 min
+
+            // Usamos la misma lógica de "ActiveAlerts" para no spammear
+            const key = 'offlineCheck';
+            const isOffline = diffMinutes > OFFLINE_THRESHOLD_MIN;
+
+            if (isOffline) {
+               if (!activeAlerts.current[key]) {
+                   console.log(`⚠️ Alerta: ESP32 Desconectado (Hace ${diffMinutes.toFixed(1)} min)`);
+                   sendAlertRef.current(
+                       "⚠️ Sin Conexión con Sensores", 
+                       `No se han recibido datos en ${Math.floor(diffMinutes)} minutos. Revisa el ESP32.`, 
+                       'warning'
+                   );
+                   activeAlerts.current[key] = true;
+                   setConnectionStatus("Esperando datos... ⏳");
+               }
+            } else {
+                if (activeAlerts.current[key]) {
+                    console.log("🟢 Conexión recuperada");
+                    sendAlertRef.current(
+                       "🟢 Conexión Recuperada", 
+                       "El sistema de monitoreo está recibiendo datos nuevamente.", 
+                       'success'
+                   );
+                   activeAlerts.current[key] = false;
+                   setConnectionStatus("En línea 🟢");
+                }
+            }
+        }, 60 * 1000); // Ejecutar cada 60 segundos
+
+        return () => clearInterval(heartbeatInterval);
+    }, [currentData.timestamp]); // Depende del timestamp actual para evaluar
+
         console.log("[MonitoringContext] processHistoryData called");
         if (!dataObj) {
              console.log("[MonitoringContext] No dataObj in history!");
