@@ -194,7 +194,10 @@ export const MonitoringProvider = ({ children }) => {
         return () => clearInterval(heartbeatInterval);
     }, [currentData.timestamp]); // Depende del timestamp actual para evaluar
 
+    // Procesar Histórico
+    const processHistoryData = (dataObj) => {
         console.log("[MonitoringContext] processHistoryData called");
+
         if (!dataObj) {
              console.log("[MonitoringContext] No dataObj in history!");
              return;
